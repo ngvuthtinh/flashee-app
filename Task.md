@@ -1,50 +1,94 @@
 # Chi tiết từng Task (Notion Page Content)
 
+Cập nhật lần cuối: 2026-12-03.
+
+**Ký hiệu:** ✅ xong hết · 🟡 đang làm hoặc còn việc · ⬜ chưa bắt đầu. Trong mỗi task, mục **Còn lại** (việc chưa xong) luôn nằm trên mục **Đã xong**.
+
+---
+
+## Tổng quan trạng thái
+
+| # | Task | Epic | Trạng thái | Còn lại |
+|---|---|---|---|---|
+| 1 | Setup Migration & Seed System | 1. Infra & DB | ✅ | |
+| 2 | Standardize Schema & Audit Fields | 1. Infra & DB | ✅ | |
+| 13 | Run PostgreSQL & Redis in Docker | 1. Infra & DB | 🟡 | Dựng lại trên laptop; (tuỳ chọn) tắt Postgres native |
+| 14 | Tách cleanup job thành cron | 1. Infra & DB | 🟡 | Bật lịch chạy (hoãn có chủ đích đến khi chọn nơi deploy) |
+| 15 | Gộp refresh token vào session & xoay có ngưỡng | 1. Infra & DB | 🟡 | Test thật xoay token; chạy migration trên laptop |
+| 3 | Refactor Auth & Token Blacklist | 2. Auth & Users | 🟡 | Route admin ban / thu hồi session |
+| 4 | User Profile & Ranking System | 2. Auth & Users | 🟡 | Cơ chế ranking (bảng `user_profiles` đã có) |
+| 11 | Auth Cleanup & Input Validation | 2. Auth & Users | ✅ | |
+| 12 | Google OAuth 2.0 Login | 2. Auth & Users | 🟡 | ADR; 6 việc xử lý sau (unlink, race, hiển thị Google...) |
+| 5 | Refactor Product - Variant & SKU Logic | 3. Catalog | 🟡 | API admin (làm sau giỏ hàng và checkout) |
+| 6 | Cart Caching Layer | 4. Cart | ⬜ | Toàn bộ |
+| 7 | Review & Optimize Indexes | 4. Cart | ⬜ | Toàn bộ |
+| 8 | Create Transactions Table | 5. Orders | ⬜ | Toàn bộ |
+| 9 | Multi-level Reviews | 5. Orders | ⬜ | Toàn bộ |
+| 10 | Campaign & Promotion Module | 5. Orders | ⬜ | Toàn bộ |
+
+---
+
 ## Lộ trình thực hiện tiếp theo
 
 Nguyên tắc: làm CRUD trước, **gắn authorization vào từng endpoint ngay lúc viết** (không làm authorization thành một giai đoạn riêng). Mỗi tính năng dạy một khái niệm.
 
 Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)? / chỉ chủ sở hữu (kiểm tra ownership ở service, chống IDOR)? / chỉ admin (`protect` + `restrictTo('ADMIN')`)? Mặc định từ chối, route công khai phải chọn có chủ đích.
 
-- [ ] 1. **Thiết kế catalog** (Task 5): `products`, `product_variants`, SKU; `product_variants` là sub-entity của `products`. (Schema đã có ràng buộc + `is_active`, còn phần phân định `Product ID` / SKU và `cart_items`.)
-- [ ] 2. **API sản phẩm**: `GET` danh sách + chi tiết (công khai, học **pagination** offset vs cursor) và `POST/PUT/DELETE` cho admin (`restrictTo('ADMIN')`, dùng lại validation tự viết). Học REST và error shape nhất quán (Stage 1).
-- [ ] 3. **Route admin ban / thu hồi session** (xem Task 3): nhỏ, dùng lại `sessionService.revokeAllByUser`, là `restrictTo` thứ hai; chốt số phận `/logout-all`.
-- [ ] 4. **Giỏ hàng** (Task 6): lần đầu gặp **ownership / IDOR** thật (mỗi người chỉ thấy giỏ của mình).
-- [ ] 5. **Đơn hàng + checkout** (Task 8): transaction, locking, race condition, isolation level (Stage 2, lõi flash sale).
+**Thứ tự theo hành trình khách hàng (xem → giỏ → mua), admin làm sau** vì admin chưa có người dùng và seed đã đủ dữ liệu để thử (có sẵn hàng giới hạn tồn kho 5 và 3 cho race condition). **Đang ở bước 2** (còn kiểm tra IDOR), kế tiếp là bước 3.
+
+- [x] **1. Khép lại phần xem sản phẩm** (Task 5) ✅ (còn mục tuỳ chọn)
+  - [x] Schema có ràng buộc + `is_active`; seed `004_products.sql` (13 sản phẩm, 33 variant, gồm sản phẩm ẩn và hàng giới hạn).
+  - [x] `GET /api/product` (công khai, **cursor/keyset pagination**, tránh N+1) và `GET /api/product/:id`; frontend có trang danh sách, chi tiết và nút "Show more".
+  - [x] Chốt "`Product ID` công khai, SKU nội bộ" (API đọc chỉ lộ `id`, giỏ hàng sẽ trỏ vào **variant id**).
+  - [x] So sánh offset với keyset bằng `EXPLAIN ANALYZE` (300.000 sản phẩm giả trong transaction rồi `ROLLBACK`): `OFFSET 0` 0,13 ms; `OFFSET 250000` 182,7 ms (xử lý 250.020 nhóm rồi bỏ 250.000); keyset ở cùng vị trí 0,18 ms (`Index Cond: id > ...`).
+  - [x] **Ảnh sản phẩm theo màu** (ảnh hiện là SVG placeholder): thêm `product_images.color` (NULL = không theo màu), mỗi product một thumbnail (partial unique index), seed `005_product_images.sql`, API danh sách / chi tiết / giỏ trả ảnh, frontend hiển thị và đổi ảnh theo màu.
+  - [ ] (Tuỳ chọn, không chặn giỏ hàng) category / lọc / tìm kiếm, sắp xếp theo giá (cursor `(price, id)` có tie-breaker).
+- [ ] **2. Giỏ hàng** (Task 6) 🟡
+  - [x] Migration `cart_items_quantity_check`; `GET /api/cart`, `POST /api/cart/items` (upsert, kiểm tra variant còn bán, giá lấy từ DB), `PATCH` / `DELETE /api/cart/items/:id`; tất cả `protect`, chủ sở hữu kiểm tra trong SQL.
+  - [x] Frontend trang giỏ hàng.
+  - [ ] Kiểm tra **IDOR** bằng hai tài khoản (B `PATCH` / `DELETE` món của A phải ra 404, giỏ A không đổi).
+  - [ ] Cache Redis cho giỏ (để sau, Task 6); cập nhật `carts.updated_at` khi giỏ đổi (nếu cần).
+- [ ] **3. Đơn hàng + checkout** (Task 8) ⬜: transaction, locking, race condition, isolation level (Stage 2, lõi flash sale).
+- [ ] **4. Admin** ⬜: `POST/PUT/DELETE` sản phẩm (`protect` + `restrictTo('ADMIN')`, soft delete qua `is_active`, tạo product kèm variants trong transaction, lỗi UNIQUE → 409), nhập hàng, route ban / thu hồi session (Task 3, dùng `sessionService.revokeAllByUser`, chốt số phận `/logout-all`), xem đơn hàng.
+- [ ] **5. Error shape nhất quán** cho mọi endpoint (làm lúc nào cũng được, rõ giá trị hơn khi đã có nhiều endpoint).
+
+---
 
 ## EPIC 1: INFRASTRUCTURE & DATABASE MIGRATION
 
-### 1. Setup Migration & Seed System
+### 1. Setup Migration & Seed System · ✅
 
 **Mục tiêu:** Quản lý vòng đời thay đổi của Database mà không bao giờ xóa/drop database gốc.
 
-**Checklist thực hiện:**
+**Đã xong:**
 - [x] Tạo bảng hệ thống `_migrations` (các trường: `id`, `name`, `applied_at`).
 - [x] Viết hàm quét thư mục migration: so khớp file trong thư mục với bản ghi trong DB, chỉ chạy các file chưa thực thi.
 - [x] Đảm bảo mỗi lần thêm sửa bảng phải tạo file migration mới có đánh số thứ tự (hoặc timestamp).
 - [x] Xây dựng script `seed` chuẩn để nạp dữ liệu mẫu ban đầu: Tài khoản Admin mặc định, danh sách Quốc gia (`country_code`), danh mục sản phẩm gốc.
 
-### 2. Standardize Schema & Audit Fields
+### 2. Standardize Schema & Audit Fields · ✅
 
 **Mục tiêu:** Đồng bộ hóa quy chuẩn đặt tên và trường theo dõi kiểm toán.
 
-**Checklist thực hiện:**
+**Đã xong:**
 - [x] Đổi tên toàn bộ cột khóa chính về dạng **`id`** (thay vì `user_id`, `product_id`, `order_id`...). Khóa ngoại vẫn giữ nguyên tiền tố bảng cha.
 - [x] Bổ sung 2 cột **`created_at`** và **`updated_at`** cho tất cả các bảng.
 - [x] Bổ sung cột **`country_code`** (chuẩn ISO 2–3 ký tự: `VN`, `US`...) vào bảng `countries`, đánh ràng buộc `NOT NULL` và `UNIQUE`.
 - [x] Loại bỏ logic query tự do theo tên quốc gia, bắt buộc client gửi `country_code` từ danh sách chọn cố định.
 
-### 13. Run PostgreSQL & Redis in Docker
+### 13. Run PostgreSQL & Redis in Docker · 🟡
 
 **Mục tiêu:** Môi trường dev giống hệt nhau giữa PC và laptop, dựng lại bằng một lệnh, không cài Postgres/Redis thẳng vào Windows.
 
-**Checklist thực hiện:**
+**Còn lại:**
+- [ ] Laptop: `git pull`, sửa `backend/.env` (`DB_PORT=5433`, user/password/db khớp compose), `docker compose up -d`, `npm run db:migrate`, `npm run db:seed`.
+- [ ] (Tuỳ chọn) Tắt service Postgres native `postgresql-x64-18` (đặt Startup type = Manual) khi mọi thứ ổn; nó hiện chỉ giữ cổng 5432 và chứa dữ liệu dev cũ.
+
+**Đã xong:**
 - [x] `backend/docker-compose.yml`: service `redis` (redis:7-alpine, AOF + volume `redis-data`) và `postgres` (postgres:18, volume `postgres-data` gắn ở `/var/lib/postgresql`, healthcheck `pg_isready`, biến `POSTGRES_USER/PASSWORD/DB` lấy từ `backend/.env` dùng chung với app, cổng `${DB_PORT}` = `5433` để không đụng Postgres native ở 5432).
 - [x] Dựng DB trống trong Docker: `npm run db:migrate` (16 migration chạy sạch từ đầu) + `npm run db:seed`; dữ liệu dev cũ ở Postgres native được bỏ (không chuyển sang). Backend kết nối Docker qua `DB_PORT=5433`, `.env.example` đã cập nhật.
 - [x] Cập nhật `CLAUDE.md` mục "Local DB" (đã ghi Postgres chạy trong Docker, cổng 5433).
-- [ ] Laptop: `git pull`, sửa `backend/.env` (`DB_PORT=5433`, user/password/db khớp compose), `docker compose up -d`, `npm run db:migrate`, `npm run db:seed`.
 - [x] Viết phần "Getting started" cho `README.md`: `copy .env.example .env` rồi điền giá trị riêng (cả `JWT_SECRET` và Google OAuth), `docker compose up -d`, migrate, seed, `npm run dev`.
-- [ ] (Tuỳ chọn) Tắt service Postgres native `postgresql-x64-18` (đặt Startup type = Manual) khi mọi thứ ổn; nó hiện chỉ giữ cổng 5432 và chứa dữ liệu dev cũ.
 
 **Ghi nhớ:**
 - `POSTGRES_USER/PASSWORD/DB` chỉ áp dụng **lần khởi tạo volume đầu tiên**: đổi `.env` sau đó không đổi tài khoản trong DB. Muốn đổi dùng `ALTER USER ... PASSWORD ...` hoặc `docker compose down -v` (mất dữ liệu). Tài khoản và mật khẩu là thật (Postgres vẫn kiểm tra), chỉ khác là mình tự chọn lúc tạo container.
@@ -52,19 +96,21 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
 - Terminal VS Code mở trước lúc cài Docker không nhận lệnh `docker`: dùng PowerShell ngoài hoặc mở lại VS Code. Chạy `docker compose` phải đứng trong `backend`.
 - Công cụ xem trực quan: RedisInsight / extension Redis cho VS Code (kết nối `127.0.0.1:6379`, không user/mật khẩu), DBeaver hoặc dbdiagram.io (dán `dbdiagram.md`) cho Postgres.
 
-### 14. Tách cleanup job thành cron chạy song song với backend
+### 14. Tách cleanup job thành cron chạy song song với backend · 🟡
 
 **Mục tiêu:** Dọn dữ liệu chết (`sessions`) bằng một tiến trình **độc lập** với API, để có nhiều lựa chọn hơn khi deploy.
 
 **Vì sao tách:** trước đây `cleanupService.start()` chạy bằng `setInterval` **trong chính API process** (`index.ts`). Hệ quả: nhiều instance API thì job chạy trùng; job gắn với vòng đời của API (API restart/deploy thì lịch dọn bị reset); không cho phép scale API và job riêng; không tận dụng được scheduler của nền tảng (cron, CronJob, Task Scheduler).
 
-**Checklist thực hiện:**
+**Còn lại:**
+- [ ] **Bật lịch chạy (chưa làm, có chủ đích):** hiện cleanup **không tự chạy**, chạy tay bằng `npm run job:cleanup`. Khi deploy chọn bộ lập lịch theo nền tảng: dev (Windows Task Scheduler chạy `npm run job:cleanup` mỗi 6 giờ, nhớ đặt thư mục làm việc là `backend`); VM + Docker Compose (service vòng lặp hoặc cron gọi `docker compose run --rm`); Kubernetes CronJob (`concurrencyPolicy: Forbid`); scheduler của nền tảng (Railway, Render, Cloud Run Jobs...); hoặc `pg_cron` nếu dọn hoàn toàn trong DB. Docker không tự chạy theo lịch, cần có bộ lập lịch. Dockerfile cho backend sẽ viết khi chọn nơi deploy.
+
+**Đã xong:**
 - [x] Entry point độc lập `backend/src/jobs/cleanup.ts`, chạy **một lần rồi thoát** (run-once), script `npm run job:cleanup`; dùng `cleanupService.run`.
 - [x] Gỡ `cleanupService.start()` và `setInterval` khỏi `index.ts` (API không còn tự dọn).
 - [x] Job đóng kết nối `pool` trong `finally` để process thoát ngay (không import Redis vì không cần); lỗi thì `process.exitCode = 1`; luôn log số session đã xoá.
 - [x] Số ngày giữ session đã revoke ra cấu hình: `CLEANUP_REVOKED_RETENTION_DAYS` (mặc định 7) trong `.env` / `.env.example`. Chu kỳ không còn trong code vì do bộ lập lịch quyết định.
 - [x] Chống chạy trùng: `pg_try_advisory_lock(727001)` trong `cleanupService` (lấy và nhả bằng cùng một `client`); chạy chồng thì bản sau bỏ qua; khoá tự nhả khi connection đứt.
-- [ ] **Bật lịch chạy (chưa làm, có chủ đích):** hiện cleanup **không tự chạy**, chạy tay bằng `npm run job:cleanup`. Khi deploy chọn bộ lập lịch theo nền tảng: dev (Windows Task Scheduler chạy `npm run job:cleanup` mỗi 6 giờ, nhớ đặt thư mục làm việc là `backend`); VM + Docker Compose (service vòng lặp hoặc cron gọi `docker compose run --rm`); Kubernetes CronJob (`concurrencyPolicy: Forbid`); scheduler của nền tảng (Railway, Render, Cloud Run Jobs...); hoặc `pg_cron` nếu dọn hoàn toàn trong DB. Docker không tự chạy theo lịch, cần có bộ lập lịch. Dockerfile cho backend sẽ viết khi chọn nơi deploy.
 - [x] Cập nhật `CLAUDE.md` (mục Cleanup job), `README.md`, và ghi chú cleanup ở Task 12.
 
 **Ghi nhớ:**
@@ -74,7 +120,7 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
 - Run-once là lựa chọn để mọi nơi deploy đều dùng được: cùng một lệnh, chỉ đổi bộ lập lịch; exit code cho scheduler biết thành công hay lỗi.
 - Lớp chống chạy chồng ở DB (advisory lock) bổ sung cho lớp ở nền tảng (ví dụ `concurrencyPolicy: Forbid` của CronJob), còn bảo vệ được cả khi ai đó chạy tay lúc job đang chạy.
 
-### 15. Gộp refresh token vào session & xoay có ngưỡng
+### 15. Gộp refresh token vào session & xoay có ngưỡng · 🟡
 
 **Mục tiêu:** Theo góp ý của anh mentor: mỗi session chỉ có **một** refresh token đang sống, và F5 không được làm cấp lại refresh token.
 
@@ -82,15 +128,17 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
 
 **Đã chốt:** một user có nhiều session; mỗi session có đúng một refresh token đang sống (nằm ngay trong dòng `sessions`); cùng thiết bị, cùng tài khoản đăng nhập lại thì thêm một session mới; hướng A (xoay có ngưỡng).
 
-**Checklist thực hiện:**
+**Còn lại:**
+- [ ] Test thật: F5 nhiều lần thì `token_hash` không đổi và không có `Set-Cookie` mới; `UPDATE sessions SET token_issued_at = now() - interval '2 hours'` rồi F5 thì token xoay và `previous_token_hash` nhận hash cũ; dùng lại token cũ thì session bị thu hồi; logout rồi F5 về trang đăng nhập.
+- [ ] Chạy migration trên laptop (xem Task 13).
+
+**Đã xong:**
 - [x] Migration `merge-refresh-tokens-into-sessions`: thêm `token_hash` (UNIQUE), `previous_token_hash` (có index), `token_issued_at`, `expires_at` vào `sessions` và bỏ bảng `refresh_tokens` (xoá hết session cũ nên mọi người đăng nhập lại; chỉ ổn ở DB dev). `Down` dựng lại bảng cũ.
 - [x] `sessionRepository`: `create` nhận `tokenHash` + `expiresAt`; thêm `findByTokenHash`, `findByPreviousTokenHash`, `rotate`; `deleteDead` còn một câu `DELETE`. Bỏ `RefreshToken` repository và model.
 - [x] `rotate` là compare-and-swap (optimistic concurrency): `UPDATE sessions SET previous_token_hash = token_hash, token_hash = <mới>, ... WHERE id = $1 AND token_hash = <cũ> AND revoked_at IS NULL`, trả `true` nếu `rowCount === 1`. Không cần transaction vì một câu `UPDATE` đã nguyên tử.
 - [x] `authService`: `startSession` tạo session kèm refresh token bằng một `INSERT`; `refresh` tra theo `token_hash`, nếu không thấy thì tra `previous_token_hash` (dùng lại token cũ thì thu hồi session + 401), chỉ xoay khi token cũ hơn `REFRESH_ROTATE_AFTER_MS` (1 giờ), `rotate` thua cuộc thì chỉ trả access token; `logout` tìm session theo `token_hash`; `refresh` bỏ tham số `userAgent`.
 - [x] `sessionService.revoke` / `revokeAllByUser` chỉ còn một bảng (bỏ transaction), vẫn xoá cache Redis sau khi Postgres xong.
 - [x] Controller `/refresh`: chỉ `res.cookie(...)` khi vừa xoay (`result.refreshToken` có giá trị); nhánh body trả `refreshToken` chỉ khi vừa xoay.
-- [ ] Test thật: F5 nhiều lần thì `token_hash` không đổi và không có `Set-Cookie` mới; `UPDATE sessions SET token_issued_at = now() - interval '2 hours'` rồi F5 thì token xoay và `previous_token_hash` nhận hash cũ; dùng lại token cũ thì session bị thu hồi; logout rồi F5 về trang đăng nhập.
-- [ ] Chạy migration trên laptop (xem Task 13).
 
 **Ghi nhớ:**
 - Đánh đổi: phát hiện đánh cắp yếu hơn (chỉ nhớ **một** thế hệ token trước; trong khoảng ngưỡng hai bên dùng chung một token không bị phát hiện; không còn lịch sử token để điều tra). Ngưỡng nhỏ thì gần xoay-mỗi-lần, ngưỡng lớn thì ít ghi hơn.
@@ -98,13 +146,18 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
 - Hai tab cùng xoay một lúc: tab thua chỉ nhận access token (cookie mới đã do tab kia đặt). Tab còn dùng token cũ đúng lúc vừa xoay có thể bị coi là "dùng lại" và bị revoke session (hiếm, có thể thêm khoảng ân hạn sau).
 - Cần ghi vào ADR: lý do gộp, giới hạn "nhớ một thế hệ", ngưỡng đã chọn.
 
+---
+
 ## EPIC 2: AUTHENTICATION & USERS
 
-### 3. Refactor Auth & Token Blacklist
+### 3. Refactor Auth & Token Blacklist · 🟡
 
 **Mục tiêu:** Tăng cường an toàn xác thực và kiểm soát thu hồi phiên đăng nhập.
 
-**Checklist thực hiện:**
+**Còn lại:**
+- [ ] **Admin thu hồi session (ban user):** chỉ dành cho admin, không làm nút "Log out all devices" cho user thường ở frontend. Cần route cho admin (`protect` + `restrictTo('ADMIN')`) nhận `userId` đích rồi gọi `sessionService.revokeAllByUser`, kèm cờ khoá/ban user (chặn login và refresh). Hiện `POST /logout-all` chỉ thu hồi session của chính người gọi.
+
+**Đã xong:**
 - [x] Thống nhất thuật toán băm mật khẩu chuẩn (Argon2id hoặc Bcrypt với cost factor ≥ 12).
 - [x] Lưu refresh token (chỉ hash) gắn với `user_id`, thông tin thiết bị/User-Agent, thời gian hết hạn (`expires_at`): ban đầu là bảng `refresh_tokens`, sau đó **gộp vào `sessions`** (mỗi session một refresh token, xem Task 15).
 - [x] Cơ chế thu hồi access token: làm blacklist `jti` trước (Postgres, rồi chuyển sang Redis `revoked:<jti>` + TTL), sau đó **thay bằng session** (xem phần "Session-based revocation" bên dưới) vì blacklist không thu hồi hàng loạt được và mất dữ liệu Redis thì token sống lại. Đã bỏ `jti`/`jwtid`, `revokedTokenRepository` và bảng `revoked_tokens`.
@@ -133,22 +186,24 @@ Thiết kế: JWT chứa `sid`; session là một dòng trong Postgres (nguồn 
 - [x] Migration `drop-revoked-tokens` và `create-sessions` đã chạy trên PC (DB Docker mới, 16 migration, không còn bảng `revoked_tokens`). Laptop: xem Task 13.
 - [x] Đã xác nhận thật (PC): đăng ký tạo 1 session + refresh token cùng `session_id`; `/refresh` bằng cookie xoay refresh token nhưng giữ nguyên session; access token mang `sid` (hạn 900s, không còn `jti`); key `session:<sid>` xuất hiện trong Redis (RedisInsight) với giá trị là `userId` và TTL ~300.
 - [x] Test thật (đã chạy xong): logout → `/me` bằng token cũ 401 ngay; hai session rồi `/logout-all` → cả hai 401; dùng lại refresh token cũ → session bị thu hồi; `docker compose stop` (Redis) → `/me` vẫn 200 qua Postgres, log `Session cache read failed`; `UPDATE sessions SET revoked_at = now()` trực tiếp thì `/me` vẫn 200 cho đến khi `DEL session:<sid>` hoặc hết TTL.
-- [ ] **Admin thu hồi session (ban user):** chỉ dành cho admin, không làm nút "Log out all devices" cho user thường ở frontend. Cần route cho admin (`protect` + `restrictTo('ADMIN')`) nhận `userId` đích rồi gọi `sessionService.revokeAllByUser`, kèm cờ khoá/ban user (chặn login và refresh). Hiện `POST /logout-all` chỉ thu hồi session của chính người gọi.
-- Ghi nhớ: `DEL` cache lỗi lúc thu hồi thì cache cũ còn "hợp lệ" tối đa 300s (TTL là lưới an toàn); cache-aside có race giữa lúc nạp lại và lúc thu hồi (xử lý ở Stage 2); sau khi Redis restart nhiều request cùng miss dồn xuống Postgres (thundering herd, Stage 3); session có `expires_at` (30 ngày, gia hạn mỗi lần xoay refresh token); `sessions` có job dọn (`npm run job:cleanup`, xem Task 14, chưa bật lịch).
 
-### 4. User Profile & Ranking System
+**Ghi nhớ:** `DEL` cache lỗi lúc thu hồi thì cache cũ còn "hợp lệ" tối đa 300s (TTL là lưới an toàn); cache-aside có race giữa lúc nạp lại và lúc thu hồi (xử lý ở Stage 2); sau khi Redis restart nhiều request cùng miss dồn xuống Postgres (thundering herd, Stage 3); session có `expires_at` (30 ngày, gia hạn mỗi lần xoay refresh token); `sessions` có job dọn (`npm run job:cleanup`, xem Task 14, chưa bật lịch).
+
+### 4. User Profile & Ranking System · 🟡
 
 **Mục tiêu:** Phân tách dữ liệu tài khoản và quản lý hạng thành viên.
 
-**Checklist thực hiện:**
-- [ ] Tạo bảng `user_profiles`: Chứa thông tin cá nhân (họ tên, ngày sinh, avatar, bio...), liên kết 1-1 với `users`.
+**Còn lại:**
 - [ ] Thiết kế cơ chế User Ranking (Bạc, Vàng, Kim Cương...) để áp dụng chính sách chiết khấu/ưu đãi.
 
-### 11. Auth Cleanup & Input Validation
+**Đã xong:**
+- [x] Tạo bảng `user_profiles`: Chứa thông tin cá nhân (họ tên, ngày sinh, avatar, bio...), liên kết 1-1 với `users` (migration `create-table-user-profiles` + seed `003_user_profiles.sql`; chưa có API).
+
+### 11. Auth Cleanup & Input Validation · ✅
 
 **Mục tiêu:** Xử lý các điểm yếu phát hiện khi review auth hiện tại; làm xong refresh token (Task 3) trước rồi mới làm task này.
 
-**Checklist thực hiện:**
+**Đã xong:**
 - [x] `login` trả `200` thay vì `201`.
 - [x] Chống timing attack ở `login`: luôn chạy `bcrypt.compare` (hash giả khi email không tồn tại), gộp 2 nhánh `throw` thành một.
 - [x] `DUMMY_HASH` tính 1 lần ở cấp module (không đặt trong hàm vì `hashSync` chặn event loop).
@@ -158,7 +213,7 @@ Thiết kế: JWT chứa `sid`; session là một dòng trong Postgres (nguồn 
 - [x] `register`: bắt lỗi UNIQUE (`23505`) khi 2 request cùng email → trả 400 thay vì 500 (race check-then-act; UNIQUE trong DB là trọng tài cuối).
 - [x] `protect` chặn được token đã thu hồi bằng cách kiểm tra session (`sid`, xem Task 3); Redis cache-aside giúp không phải query Postgres ở mỗi request.
 
-### 12. Google OAuth 2.0 Login
+### 12. Google OAuth 2.0 Login · 🟡
 
 **Mục tiêu:** Cho phép đăng nhập bằng tài khoản Google, làm sau khi xong Task 11.
 
@@ -167,6 +222,17 @@ Thiết kế: JWT chứa `sid`; session là một dòng trong Postgres (nguồn 
 - Lưu danh tính ở bảng riêng `oauth_accounts (provider, provider_user_id = sub)`, không thêm cột vào `users`; `users.password` và `phone_number` nullable.
 - Email đã đăng ký bằng mật khẩu → **từ chối** (không tự gộp), vì chưa có email verification nên tự gộp mở lỗ hổng pre-hijacking. Chỉ chấp nhận khi Google trả `email_verified = true`.
 - Giao phiên sau callback bằng **cookie `httpOnly`** (refresh token), không đặt token trên URL.
+
+**Còn lại để đóng Task 12:**
+- [ ] Viết ADR đầy đủ cho các quyết định ở trên (mô hình `oauth_accounts`, từ chối gộp email, refresh token qua cookie, link Google bằng cookie `oauth_link`, session-in-JWT với Postgres làm nguồn sự thật + Redis cache-aside thay cho blacklist `jti`).
+
+**Cần giải quyết sau (Google OAuth):**
+- [ ] **Email Google trùng email của một user khác** lúc Connect: hiện vẫn cho phép (Google đó luôn đăng nhập vào user đang kết nối, không bao giờ vào user kia). Quyết định giữ nguyên hay chặn bằng 409.
+- [ ] **Race** hai request Connect cùng một `sub` (và hai callback lần đầu của cùng một người chạy đồng thời): một cái dính UNIQUE nên trả 500; bắt `23505` để trả `google_taken`, hoặc locking ở Stage 2.
+- [ ] **Unlink Google**: phải chặn user chỉ có Google (không có mật khẩu) tự khoá mình ra ngoài.
+- [ ] **Hiển thị Google đã liên kết** (email/tên) ở trang tài khoản: `oauth_accounts` chưa lưu email, cần thêm cột hoặc gọi lại Google.
+- [ ] **UX cho `email_taken`**: hướng dẫn "đăng nhập bằng mật khẩu rồi Connect Google"; khi có email verification thì cân nhắc tự liên kết nếu cả hai bên đã xác minh.
+- [ ] Test các trường hợp `email_taken`, idempotent, `google_taken`, `google_already_linked`.
 
 **Đã xong:**
 - [x] Tìm hiểu luồng Authorization Code và vai trò của `state` chống CSRF.
@@ -186,14 +252,13 @@ Thiết kế: JWT chứa `sid`; session là một dòng trong Postgres (nguồn 
 - [x] `/login` và `/register` đặt refresh token vào cookie `httpOnly` (cùng `refreshCookieOptions` với Google) và **không** trả nó trong JSON; frontend bỏ `localStorage`, `/refresh` và `/logout` không gửi body (cookie tự đi), dọn khoá cũ `flashee.refreshToken` còn sót. Đã kiểm tra: đăng ký xong F5 vẫn đăng nhập, response không có `refreshToken`.
 - [x] Kết nối Google vào tài khoản đang đăng nhập: `POST /api/auth/google/link` (`protect`) đặt cookie `oauth_state` + `oauth_link` (JWT `purpose`/`userId`/`state`, 10 phút) và trả URL Google; callback verify `oauth_link` rồi gọi `authService.linkGoogle` (idempotent; 409 nếu Google đã gắn user khác hoặc user đã có Google khác). Thêm `AppError.conflict`, `findByUserAndProvider`, cookie OAuth trong `config/cookies.ts`, nút "Connect Google" ở `HomePage`.
 - [x] Redis: `backend/docker-compose.yml` (redis:7-alpine, AOF + volume), `config/redis.ts` (kết nối trước `app.listen`, `disableOfflineQueue`), dùng làm cache session (xem Task 3).
-
-**Còn lại để đóng Task 12:**
 - [x] Google Cloud Console: redirect URI khớp `http://localhost:3000/api/auth/google/callback` và email đã nằm trong *Test users* (đã chứng minh bằng 2 bài test trình duyệt ngay bên dưới, đều qua được Google).
 - [x] Test thật trên trình duyệt: `/api/auth/google` → đăng nhập Google → có cookie `refresh_token` → `/refresh` ra access token; email đã đăng ký mật khẩu bị từ chối; đăng nhập Google lần hai vào thẳng; user Google gọi `/login` bằng mật khẩu bị 401.
 - [x] Test thật luồng kết nối: đăng nhập bằng mật khẩu → "Connect Google" → có dòng trong `oauth_accounts` → đăng xuất → "Continue with Google" vào đúng tài khoản cũ; kết nối lần hai không lỗi; Google đã gắn user khác bị `?link_error=`.
 - [x] Test thật hướng session (xem checklist ở Task 3). Migration `drop-revoked-tokens` / `create-sessions` trên laptop: xem Task 13.
 - [x] Cập nhật `dbdiagram.md`: thêm `sessions`, `refresh_tokens.session_id`, `created_at` cho 8 bảng thiếu và `DEFAULT now()` cho các bảng đã chuẩn hoá; không có `revoked_tokens` vì đã bỏ bảng này.
-- [ ] Viết ADR đầy đủ cho các quyết định ở trên (mô hình `oauth_accounts`, từ chối gộp email, refresh token qua cookie, link Google bằng cookie `oauth_link`, session-in-JWT với Postgres làm nguồn sự thật + Redis cache-aside thay cho blacklist `jti`).
+- [x] Dọn `sessions`: ban đầu `cleanupService` chạy bằng `setInterval` trong API, sau đó **tách thành job riêng chạy một lần** (`npm run job:cleanup`, có advisory lock, xem Task 14) và API không còn tự dọn. Job xoá session hết hạn hoặc đã revoke quá 7 ngày. **Chưa bật lịch**, chạy tay khi cần.
+- [x] Lỗi của luồng Google đưa **mã lỗi** lên query string (`?link_error=`, `?error=`), không còn `err.message`: `AppError.withCode(...)` (`google_failed`, `email_taken`, `email_not_verified`, `google_taken`, `google_already_linked`; callback thêm `google_denied`, `invalid_state`), lỗi chưa gắn mã rơi về `google_failed`; frontend map mã sang câu hiển thị (`App.tsx`, `HomePage.tsx`).
 
 **Các trường hợp Google OAuth (tham chiếu):**
 
@@ -212,86 +277,81 @@ Thiết kế: JWT chứa `sid`; session là một dòng trong Postgres (nguồn 
 | | User đã gắn một Google khác | `google_already_linked` (409) |
 | | Cookie `oauth_link` sai / hết hạn, `state` không khớp | `invalid_state` |
 
-**Cần giải quyết sau (Google OAuth):**
-- [ ] **Email Google trùng email của một user khác** lúc Connect: hiện vẫn cho phép (Google đó luôn đăng nhập vào user đang kết nối, không bao giờ vào user kia). Quyết định giữ nguyên hay chặn bằng 409.
-- [ ] **Race** hai request Connect cùng một `sub`: một cái dính UNIQUE nên trả 500; bắt `23505` để trả `google_taken`, hoặc locking ở Stage 2.
-- [ ] **Unlink Google**: phải chặn user chỉ có Google (không có mật khẩu) tự khoá mình ra ngoài.
-- [ ] **Hiển thị Google đã liên kết** (email/tên) ở trang tài khoản: `oauth_accounts` chưa lưu email, cần thêm cột hoặc gọi lại Google.
-- [ ] **UX cho `email_taken`**: hướng dẫn "đăng nhập bằng mật khẩu rồi Connect Google"; khi có email verification thì cân nhắc tự liên kết nếu cả hai bên đã xác minh.
-- [ ] Test các trường hợp `email_taken`, idempotent, `google_taken`, `google_already_linked`.
-
 **Ghi nhớ / để sau:**
-- Hai callback lần đầu của cùng một người chạy đồng thời có thể cùng qua bước kiểm tra rồi một cái bị UNIQUE từ chối (500) → xử lý bằng bắt `23505` hoặc locking ở Stage 2.
 - `readRefreshToken` vẫn nhận refresh token từ **body** (cho client không phải trình duyệt như Postman/mobile); có thể bỏ nhánh này để chỉ dùng cookie. Access token vẫn gửi bằng header `Authorization` (Stage 4: cân nhắc cookie-based session).
 - Bảo mật trình duyệt: refresh token không còn ở `localStorage` (giảm rủi ro XSS đánh cắp token 30 ngày); CSRF được che bởi header Bearer (access token) + cookie `SameSite=Lax` (refresh/logout). Chưa có CSP và `helmet`. Khi làm review/bình luận phải tránh render HTML thô (stored XSS). Khi chuyển sang cookie-based session phải thêm bảo vệ CSRF (CSRF token hoặc kiểm tra `Origin`).
 - Lưu tên/avatar Google vào `user_profiles` (Task 4); hiện chỉ dùng `name` cho `users.user_name`.
-- [x] Dọn `sessions`: ban đầu `cleanupService` chạy bằng `setInterval` trong API, sau đó **tách thành job riêng chạy một lần** (`npm run job:cleanup`, có advisory lock, xem Task 14) và API không còn tự dọn. Job xoá session hết hạn hoặc đã revoke quá 7 ngày. **Chưa bật lịch**, chạy tay khi cần.
-- Chưa có "Unlink Google": khi làm phải chặn user chỉ có Google (không có mật khẩu) tự khoá mình ra ngoài.
-- Hai request kết nối Google cùng lúc có thể cùng qua bước kiểm tra rồi một cái bị UNIQUE từ chối (500) → bắt `23505` hoặc locking ở Stage 2.
 - Redis chết giữa lúc server chạy đã được xử lý: `disableOfflineQueue: true` + lỗi cache coi như miss, `protect` vẫn chạy qua Postgres (chậm hơn). Đã thử thật bằng `docker compose stop` (xem Task 3).
-- [x] Lỗi của luồng Google đưa **mã lỗi** lên query string (`?link_error=`, `?error=`), không còn `err.message`: `AppError.withCode(...)` (`google_failed`, `email_taken`, `email_not_verified`, `google_taken`, `google_already_linked`; callback thêm `google_denied`, `invalid_state`), lỗi chưa gắn mã rơi về `google_failed`; frontend map mã sang câu hiển thị (`App.tsx`, `HomePage.tsx`).
 - Đổi mật khẩu/quên mật khẩu/email verification hoãn lại (đổi mật khẩu sẽ cần `sessionService.revokeAllByUser` để thu hồi mọi session và refresh token). Khi có email verification mới cân nhắc lại chính sách gộp tài khoản.
+
+---
 
 ## EPIC 3: CATALOG & INVENTORY
 
-### 5. Refactor Product - Variant & SKU Logic
+### 5. Refactor Product - Variant & SKU Logic · 🟡
 
 **Mục tiêu:** Chuẩn hóa luồng quản lý tồn kho và danh mục bán hàng.
 
-**Đã xong (mới ở mức schema):**
-- [x] Migration `add-catalog-constraints`: `products.is_active` và `product_variants.is_active` (soft delete / ẩn sản phẩm, mặc định `true`); `CHECK (price >= 0)` và `CHECK (stock_quantity >= 0)` trên `product_variants` (DB là chốt chặn cuối chống bán âm kho); `UNIQUE NULLS NOT DISTINCT (product_id, color, size)` chống trùng biến thể (kể cả khi `color`/`size` là NULL). Model `Product`/`ProductVariant` có thêm `is_active`.
-- Chưa có repository, service, controller, route nào cho catalog (backend mới chỉ có `auth`). Bước kế tiếp là Roadmap #2 (API đọc sản phẩm).
-
-**Checklist thực hiện:**
+**Còn lại:**
 - [ ] Định nghĩa rõ kiến trúc: `product_variants` là sub-entity phụ thuộc trực tiếp vào `products`.
-- [ ] Phân định rõ phạm vi:
-  - **`Product ID`:** Public ra ngoài, dùng cho khách hàng xem, đặt hàng và đo lường doanh số bán.
-  - **`SKU`:** Mã nội bộ quản lý kho vật lý cho từng biến thể (màu/size), che giấu với người dùng cuối.
-- [ ] Đảm bảo `cart_items` trỏ đúng vào thực thể sản phẩm/biến thể có thể mua được.
+- [x] Đảm bảo `cart_items` trỏ đúng vào thực thể sản phẩm/biến thể có thể mua được (trỏ vào variant; chỉ thêm được variant và product đang bán).
+- [ ] API ghi cho admin (`POST/PUT/DELETE`): làm ở bước 4 của lộ trình (sau giỏ hàng và checkout).
+
+**Đã xong:**
+- [x] Phân định phạm vi: **`Product ID`** public ra ngoài (khách xem, đặt hàng, đo doanh số); **`SKU`** là mã nội bộ quản lý kho cho từng biến thể (màu/size), che giấu với người dùng cuối. API đọc đã tuân theo.
+- [x] So sánh offset với keyset bằng `EXPLAIN ANALYZE` (kết quả ở Roadmap bước 1): offset sâu chậm theo số dòng bị bỏ, keyset gần như không đổi.
+- [x] Migration `add-catalog-constraints`: `products.is_active` và `product_variants.is_active` (soft delete / ẩn sản phẩm, mặc định `true`); `CHECK (price >= 0)` và `CHECK (stock_quantity >= 0)` trên `product_variants` (DB là chốt chặn cuối chống bán âm kho); `UNIQUE NULLS NOT DISTINCT (product_id, color, size)` chống trùng biến thể (kể cả khi `color`/`size` là NULL). Model `Product`/`ProductVariant` có thêm `is_active`.
+- [x] Seed `004_products.sql` (idempotent: `WHERE NOT EXISTS` cho product, `ON CONFLICT (sku) DO NOTHING` cho variant).
+- [x] API đọc công khai (route → controller → service → repository): `GET /api/product` (cursor pagination, `limit + 1` để biết `has_more`, không cần `count(*)`) và `GET /api/product/:id`; chỉ trả sản phẩm và variant `is_active`, **không lộ `sku` và số tồn kho thật** (chỉ `in_stock`); validate `limit`/`after`/uuid (`validation/productSchemas.ts`).
+- [x] Frontend storefront: danh sách sản phẩm, trang chi tiết, nút "Show more" (chuyển sang `react-router`, URL dạng `/product/<id>`, `/account`).
+
+---
 
 ## EPIC 4: SHOPPING CART & PERFORMANCE
 
-### 6. Cart Caching Layer
+### 6. Cart Caching Layer · ⬜
 
 **Mục tiêu:** Giảm tải I/O ghi đĩa liên tục vào Database mỗi khi khách thêm/sửa món trong giỏ.
 
-**Checklist thực hiện:**
+**Còn lại:**
 - [ ] Thiết lập Redis hoặc cơ chế In-memory cache làm lớp đệm hứng thao tác giỏ hàng. (Hạ tầng Redis đã có: `backend/docker-compose.yml`, `config/redis.ts`.)
 - [ ] Xây dựng cơ chế đồng bộ (Sync/Flush) dữ liệu từ Cache xuống bảng `carts` / `cart_items` trong PostgreSQL (khi sang màn hình Checkout hoặc sau một khoảng thời gian).
 - [ ] Xử lý trường hợp Cache miss (đọc từ Database đẩy ngược lên Cache).
 
-### 7. Review & Optimize Indexes
+### 7. Review & Optimize Indexes · ⬜
 
 **Mục tiêu:** Đảm bảo tốc độ truy vấn tối ưu và tránh lãng phí tài nguyên ghi.
 
-**Checklist thực hiện:**
+**Còn lại:**
 - [ ] Xóa các Single Index độc lập trên cột `price`.
 - [ ] Rà soát lại Compound Index: Chỉ đánh trên các trường xuất hiện liên tục trong mệnh đề `WHERE` kết hợp `ORDER BY`.
 - [ ] Ưu tiên Compound Unique Index cho các cặp dữ liệu chống trùng lặp (ví dụ: `cart_id` + `product_variant_id`).
 - [ ] Áp dụng quy tắc Leftmost Prefix: Đặt trường có tần suất lọc cao nhất lên đầu tiên trong cụm index.
 
+---
+
 ## EPIC 5: ORDERS, PAYMENTS & MARKETING
 
-### 8. Create Transactions Table
+### 8. Create Transactions Table · ⬜
 
 **Mục tiêu:** Lưu vết đối soát tài chính chi tiết với các cổng thanh toán.
 
-**Checklist thực hiện:**
+**Còn lại:**
 - [ ] Tạo bảng `transactions`: Chứa `id`, `payment_id`, `transaction_code`, `gateway_name`, `amount`, `status`, `raw_response`, `created_at`.
 - [ ] Lưu toàn bộ payload callback/webhook từ cổng thanh toán vào `raw_response` để phục vụ đối soát khi có tranh chấp.
 
-### 9. Multi-level Reviews (Sub-comments)
+### 9. Multi-level Reviews (Sub-comments) · ⬜
 
 **Mục tiêu:** Mở rộng tương tác đánh giá giữa người mua và shop.
 
-**Checklist thực hiện:**
+**Còn lại:**
 - [ ] Thêm cột `parent_id` (tự trỏ vào `reviews.id`) vào bảng `reviews` để hỗ trợ shop trả lời bình luận.
 - [ ] Giữ nguyên ràng buộc: Khách hàng chỉ được tạo 1 review gốc cho mỗi món hàng đã mua (`order_item_id`).
 
-### 10. Campaign & Promotion Module
+### 10. Campaign & Promotion Module · ⬜
 
 **Mục tiêu:** Quản lý các chương trình khuyến mãi theo chiến dịch marketing.
 
-**Checklist thực hiện:**
+**Còn lại:**
 - [ ] Tạo bảng `campaigns` (Chiến dịch marketing: ngày bắt đầu, ngày kết thúc, ngân sách).
 - [ ] Tạo bảng `promotions` / `vouchers` liên kết trực thuộc `campaign_id` để quản lý mã giảm giá theo từng đợt khuyến mãi.

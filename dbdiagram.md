@@ -104,13 +104,15 @@ Table products {
 Table product_images {
   id uuid [primary key]
   product_id uuid [not null, ref: > products.id]
-  image_url text
-  is_thumbnail boolean
+  color varchar // matches product_variants.color (free text, no FK); NULL for products without colors
+  image_url text [not null]
+  is_thumbnail boolean [not null, default: false] // partial unique index: at most one thumbnail per product (product_id WHERE is_thumbnail)
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
 
   indexes {
     product_id // Load all images of a product on the detail page
+    (product_id, image_url) [unique] // Same picture only once per product; keeps the seed re-runnable
   }
 }
 
@@ -183,7 +185,7 @@ Table cart_items {
   id uuid [primary key]
   product_variant_id uuid [not null, ref: > product_variants.id]
   cart_id uuid [not null, ref: > carts.id]
-  quantity int [not null, default: 1]
+  quantity int [not null, default: 1] // CHECK (quantity > 0): removing an item is a DELETE, never quantity 0
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
 

@@ -23,8 +23,8 @@ Staged roughly foundation → the hard concurrency core → scaling it for real 
 - ✅ DB migrations: why they exist, versioning/tracking tables, how tools like `node-pg-migrate` implement "what's already applied"
 - ⬜ RESTful API design & resource modeling (formalize what routes/controllers already do ad hoc)
 - ⬜ Input validation & centralized error handling (there's already an `errorHandler` middleware — deepen it: validation layer, consistent error shapes)
-- ⬜ Pagination (offset vs. keyset/cursor-based, and why offset breaks down at scale) — natural fit once a product-listing endpoint exists
-- ⬜ Indexing & query performance (`EXPLAIN ANALYZE`, N+1 queries) — pairs directly with pagination/listing work
+- ✅ Pagination (offset vs. keyset/cursor-based, and why offset breaks down at scale) — `GET /api/product` uses keyset; offset vs. keyset compared with `EXPLAIN ANALYZE` on 300k rows
+- ⬜ Indexing & query performance (`EXPLAIN ANALYZE`, N+1 queries) — started during the pagination work; index review still open (Task 7)
 
 **Stage 2 — Data integrity & concurrency (the core of "flash sale")**
 - ⬜ Transactions & ACID (Atomicity, Consistency, Isolation, Durability — grounded in real Postgres behavior, not just definitions)
@@ -53,7 +53,8 @@ When implementing a feature that touches one of these concepts, treat it as a te
 
 - **Backend**: Node.js + Express + TypeScript + PostgreSQL (`pg`, raw SQL — no ORM). Layered as Route → Controller → Service → Repository.
 - **Migrations**: `node-pg-migrate`, run via `npm run db:migrate` (backend). Migration files live in `backend/src/database/migrations/`. `dir` in `migrate.ts` is resolved via `__dirname`, not cwd.
-- **Frontend**: React 19 + Vite + TypeScript. Currently just scaffold — minimal investment expected here.
+- **Frontend**: React 19 + Vite + TypeScript, `react-router` (history URLs), Tailwind. Storefront pages: product list, product detail, cart, account. Still secondary — minimal learning investment expected here.
+- **Catalog & cart**: public `/api/product` (list, detail; never exposes `sku` or exact stock), authenticated `/api/cart` (ownership enforced in SQL via `req.user.userId`). Product images are per color (`product_images.color`), currently SVG placeholders in `frontend/public/images/products/`. Next: orders/checkout.
 - **Local DB**: PostgreSQL 18 runs in Docker via `backend/docker-compose.yml` (volume `postgres-data`, host port `${DB_PORT}` = `5433`; `POSTGRES_USER/PASSWORD/DB` come from `backend/.env` and only apply when the volume is first created). The old native Windows service (`postgresql-x64-18`, port 5432) is no longer used and can be set to Manual. After a fresh `docker compose up -d`, run `npm run db:migrate` then `npm run db:seed`. `psql` is not on PATH; use `docker compose exec postgres psql ...` or DBeaver.
 - **Redis**: runs in Docker via `backend/docker-compose.yml` (`docker compose up -d` from `backend`; Docker Desktop must be running). Client is `redis` (node-redis) in `backend/src/config/redis.ts`, connected before `app.listen`, with `disableOfflineQueue: true`. Used for the session cache (`session:<sid>` → `userId`, TTL 300s); Postgres stays the source of truth.
 - **Cleanup job**: `backend/src/jobs/cleanup.ts` (`npm run job:cleanup`) is a run-once script, separate from the API process (the API no longer cleans up by itself). It takes a Postgres advisory lock (`pg_try_advisory_lock`) so overlapping runs skip, deletes dead sessions (expired, or revoked more than `CLEANUP_REVOKED_RETENTION_DAYS` = 7 days ago), closes the pool and exits with code 1 on failure. **No schedule is enabled yet**: run it by hand, or register a scheduler when deploying (dev: Windows Task Scheduler; production: cron / Kubernetes CronJob / platform scheduler / `pg_cron`). Docker does not schedule anything by itself.

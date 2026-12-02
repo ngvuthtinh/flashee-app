@@ -40,6 +40,18 @@ npm run dev                 # http://localhost:5173
 
 Vite proxies `/api/*` to the backend, so the browser talks to a single origin and the httpOnly refresh cookie works without extra CORS setup.
 
+## API overview
+
+| Endpoint | Access | What it does |
+| --- | --- | --- |
+| `/api/auth/*` | mixed | Register, login, Google OAuth, refresh, logout |
+| `GET /api/product`, `GET /api/product/:id` | public | Product list (cursor pagination: `limit`, `after`) and detail with variants and images |
+| `GET /api/cart` | signed in | Own cart with current prices |
+| `POST /api/cart/items` | signed in | Add a variant (quantities accumulate) |
+| `PATCH` / `DELETE /api/cart/items/:id` | signed in, owner | Set the quantity / remove an item |
+
+Product pictures are SVG placeholders in `frontend/public/images/products/`.
+
 ## Useful commands (backend)
 
 | Command | What it does |
@@ -47,7 +59,7 @@ Vite proxies `/api/*` to the backend, so the browser talks to a single origin an
 | `npm run db:migrate` | Apply migrations that have not run yet |
 | `npm run db:migrate:down` | Roll back the last migration |
 | `npm run db:migrate:create -- <name>` | Create a new SQL migration file |
-| `npm run db:seed` | Load seed data (countries, users, profiles) |
+| `npm run db:seed` | Load seed data (countries, users, profiles, products, product images); safe to re-run for products and images |
 | `npm run job:cleanup` | Delete dead sessions once and exit (not scheduled automatically; register a scheduler when deploying) |
 | `docker compose down -v` | Stop containers **and delete all data** (Postgres + Redis volumes) |
 
