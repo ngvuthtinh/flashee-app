@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Eye, EyeOff, LoaderCircle, LogIn, UserPlus } from 'lucide-react'
 import { api, ApiError, describeError, type User } from './api'
+import StoreHeader from './StoreHeader'
 
 type Mode = 'login' | 'signup'
 
@@ -18,22 +19,36 @@ interface FieldProps {
 
 function Field({ id, label, type = 'text', value, onChange, placeholder, autoComplete, hint, error }: FieldProps) {
   const noteId = `${id}-note`
+  const isPassword = type === 'password'
+  const [revealed, setRevealed] = useState(false)
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-[13px] font-medium">
         {label}
       </label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error || hint ? noteId : undefined}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-12 rounded-xl border border-line bg-white px-3.5 text-base outline-none placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand/20 aria-invalid:border-danger"
-      />
+      <div className="relative flex flex-col">
+        <input
+          id={id}
+          type={isPassword && revealed ? 'text' : type}
+          value={value}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || hint ? noteId : undefined}
+          onChange={(e) => onChange(e.target.value)}
+          className={`h-12 rounded-xl border border-line bg-white px-3.5 text-base outline-none placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand/20 aria-invalid:border-danger ${isPassword ? 'pr-12' : ''}`}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            aria-label={revealed ? 'Hide password' : 'Show password'}
+            onClick={() => setRevealed((shown) => !shown)}
+            className="absolute inset-y-0 right-0 grid w-12 cursor-pointer place-items-center text-muted hover:text-ink"
+          >
+            {revealed ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+          </button>
+        )}
+      </div>
       {(error || hint) && (
         <span id={noteId} className={`text-[13px] ${error ? 'text-danger' : 'text-muted'}`}>
           {error ?? hint}
@@ -102,15 +117,10 @@ export default function LoginPage({ initialError, onAuthenticated }: LoginPagePr
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="flex h-13 items-center justify-between border-b border-[#e5e5ea] bg-white/70 px-8">
-        <Link to="/" className="text-[19px] font-semibold tracking-tight">
-          flashee
-        </Link>
-        <span className="text-sm text-muted">Store</span>
-      </header>
+      <StoreHeader user={null} cartCount={0} />
 
       <main className="flex flex-1 items-center justify-center px-4 py-12">
-        <div className="flex w-full max-w-[420px] flex-col gap-6 rounded-[22px] bg-white p-10 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_40px_rgba(0,0,0,0.07)]">
+        <div className="flex w-full max-w-[420px] flex-col gap-6 rounded-[28px] bg-white p-7 sm:p-10">
           <div className="flex flex-col gap-2 text-center">
             <h1 className="text-[32px] leading-[1.12] font-semibold tracking-[-0.025em]">
               {isSignup ? 'Create your account' : 'Sign in to flashee'}
@@ -154,13 +164,17 @@ export default function LoginPage({ initialError, onAuthenticated }: LoginPagePr
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-12 cursor-pointer rounded-xl bg-brand text-base font-medium text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-brand text-base font-medium text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
+                {submitting ? (
+                  <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+                ) : isSignup ? (
+                  <UserPlus size={18} aria-hidden="true" />
+                ) : (
+                  <LogIn size={18} aria-hidden="true" />
+                )}
                 {submitting ? 'Please wait…' : isSignup ? 'Create account' : 'Sign in'}
               </button>
-              <span className="text-center font-mono text-xs text-muted">
-                {isSignup ? 'POST /api/auth/register' : 'POST /api/auth/login'}
-              </span>
             </div>
           </form>
 
@@ -173,7 +187,7 @@ export default function LoginPage({ initialError, onAuthenticated }: LoginPagePr
           <button
             type="button"
             onClick={() => api.startGoogleLogin()}
-            className="flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-line bg-white text-base font-medium hover:bg-[#fafafc]"
+            className="flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full border border-line bg-white text-base font-medium hover:bg-[#fafafc]"
           >
             <GoogleMark />
             Continue with Google

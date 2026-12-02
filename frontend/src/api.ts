@@ -40,6 +40,13 @@ export interface ProductListItem {
   description: string | null
   price_from: string
   in_stock: boolean
+  thumbnail_url: string | null
+}
+
+export interface ProductImage {
+  color: string | null
+  image_url: string
+  is_thumbnail: boolean
 }
 
 export interface ProductVariant {
@@ -55,11 +62,32 @@ export interface ProductDetail {
   name: string
   description: string | null
   variants: ProductVariant[]
+  images: ProductImage[] // thumbnail first
 }
 
 export interface ProductPage {
   items: ProductListItem[]
   pagination: { limit: number; has_more: boolean; next_cursor: string | null }
+}
+
+export interface CartItem {
+  id: string
+  product_variant_id: string
+  product_id: string
+  product_name: string
+  color: string | null
+  size: string | null
+  image_url: string | null
+  unit_price: string
+  quantity: number
+  line_total: string
+  available: boolean // false when the product or variant is no longer sold
+  in_stock: boolean
+}
+
+export interface Cart {
+  items: CartItem[]
+  subtotal: string
 }
 
 interface Envelope<T> {
@@ -154,13 +182,13 @@ function refresh(): Promise<ApiResult<RefreshData>> {
 }
 
 // Call a protected endpoint; if the access token expired (401), refresh once and retry.
-async function authed<T>(method: string, path: string): Promise<ApiResult<T>> {
+async function authed<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
   try {
-    return await request<T>(method, path, { auth: true })
+    return await request<T>(method, path, { auth: true, body })
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
       await refresh()
-      return request<T>(method, path, { auth: true })
+      return request<T>(method, path, { auth: true, body })
     }
     throw err
   }
@@ -204,6 +232,24 @@ export const api = {
   async getProduct(id: string) {
     const result = await request<{ product: ProductDetail }>('GET', `/api/product/${encodeURIComponent(id)}`)
     return result.body.data.product
+  },
+
+  async getCart() {
+    const result = await authed<Cart>('GET', '/api/cart')
+    return result.body.data
+  },
+
+  // Adding a variant that is already in the cart increases its quantity.
+  async addCartItem(variantId: string, quantity: number) {
+    await authed('POST', '/api/cart/items', { product_variant_id: variantId, quantity })
+  },
+
+  async updateCartItem(itemId: string, quantity: number) {
+    await authed('PATCH', `/api/cart/items/${encodeURIComponent(itemId)}`, { quantity })
+  },
+
+  async removeCartItem(itemId: string) {
+    await authed('DELETE', `/api/cart/items/${encodeURIComponent(itemId)}`)
   },
 
   // Full-page navigation (not fetch): the browser must follow the redirect chain through Google.

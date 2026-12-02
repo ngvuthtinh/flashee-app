@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { api, type User } from './api'
 import LoginPage from './LoginPage'
-import HomePage from './HomePage'
+import AccountPage from './AccountPage'
+import CartPage from './CartPage'
 import ProductList from './ProductList'
 import ProductView from './ProductView'
 import StoreHeader from './StoreHeader'
@@ -41,10 +42,10 @@ const initialOAuthError = readOAuthError()
 }
 
 // Shared frame of the public storefront: header on top, the matched child route below.
-function StoreLayout({ user }: { user: User | null | undefined }) {
+function StoreLayout({ user, cartCount }: { user: User | null | undefined; cartCount: number }) {
   return (
     <div className="flex min-h-svh flex-col">
-      <StoreHeader user={user} />
+      <StoreHeader user={user} cartCount={cartCount} />
       <Outlet />
     </div>
   )
@@ -53,7 +54,9 @@ function StoreLayout({ user }: { user: User | null | undefined }) {
 export default function App() {
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
+  // Set by pages that sent a signed-out visitor to sign in, so they can be returned afterwards.
+  const returnTo = (state as { from?: string } | null)?.from ?? '/'
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -77,6 +80,22 @@ export default function App() {
     }
   }, [])
 
+  // The header badge: loaded once signed in, then refreshed after each add.
+  const [cartCount, setCartCount] = useState(0)
+  const refreshCartCount = useCallback(() => {
+    api
+      .getCart()
+      .then((cart) => setCartCount(cart.items.length))
+      .catch(() => {
+        // The badge is a convenience; the cart page reports real errors.
+      })
+  }, [])
+
+  const signedIn = session.status === 'in'
+  useEffect(() => {
+    if (signedIn) refreshCartCount()
+  }, [signedIn, refreshCartCount])
+
   // The storefront is public: it renders right away, without waiting for the session check.
   const headerUser = session.status === 'loading' ? undefined : session.status === 'in' ? session.user : null
 
@@ -89,14 +108,15 @@ export default function App() {
         initialError={initialOAuthError}
         onAuthenticated={(user) => {
           setSession({ status: 'in', user })
-          navigate('/')
+          navigate(returnTo)
         }}
       />
     )
   } else {
     account = (
-      <HomePage
+      <AccountPage
         user={session.user}
+        cartCount={cartCount}
         onUserChange={(user) => setSession({ status: 'in', user })}
         onLoggedOut={() => {
           setSession({ status: 'out' })
@@ -106,11 +126,22 @@ export default function App() {
     )
   }
 
+  let cart
+  if (session.status === 'loading') {
+    cart = <p className="p-8 text-center text-muted">Loading…</p>
+  } else if (session.status === 'out') {
+    cart = <Navigate to="/account" replace state={{ from: '/cart' }} />
+  } else {
+    cart = <CartPage onCount={setCartCount} />
+  }
+
   return (
     <Routes>
-      <Route element={<StoreLayout user={headerUser} />}>
+      {/* A signed-out visitor shows no badge, even if a previous account had items. */}
+      <Route element={<StoreLayout user={headerUser} cartCount={signedIn ? cartCount : 0} />}>
         <Route index element={<ProductList />} />
-        <Route path="product/:id" element={<ProductView />} />
+        <Route path="product/:id" element={<ProductView user={headerUser} onAdded={refreshCartCount} />} />
+        <Route path="cart" element={cart} />
       </Route>
       <Route path="account" element={account} />
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,25 +1,42 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { ChevronDown, ChevronRight, ImageOff, LoaderCircle, RotateCw } from 'lucide-react'
 import { Link } from 'react-router'
 import { api, describeError, type ProductListItem } from './api'
 import { formatPrice } from './format'
+import Picture from './Picture'
 
 function Tile({ product, order }: { product: ProductListItem; order: number }) {
   return (
     <Link
       to={`/product/${product.id}`}
       style={{ '--i': order } as CSSProperties}
-      className="reveal flex min-h-[340px] flex-col justify-between rounded-[28px] bg-white p-7 transition-transform duration-300 ease-out hover:scale-[1.015] active:scale-[0.985] motion-reduce:transition-none sm:p-8"
+      className="reveal flex flex-col gap-5 rounded-[28px] bg-white p-4 transition-transform duration-300 ease-out hover:scale-[1.015] active:scale-[0.985] motion-reduce:transition-none"
     >
-      <div>
+      <div className="aspect-square overflow-hidden rounded-[20px] bg-canvas">
+        <Picture
+          src={product.thumbnail_url}
+          alt="" // the name right below already says what it is
+          className={`h-full w-full object-cover ${product.in_stock ? '' : 'opacity-40 grayscale'}`}
+          fallback={
+            <div className="grid h-full place-items-center text-line">
+              <ImageOff size={40} strokeWidth={1.4} aria-hidden="true" />
+            </div>
+          }
+        />
+      </div>
+      <div className="flex-1 px-3">
         <h2 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.025em] text-balance">{product.name}</h2>
         {product.description && (
           <p className="mt-3 line-clamp-2 text-[17px] leading-snug text-muted">{product.description}</p>
         )}
       </div>
-      <div className="flex items-baseline justify-between gap-4">
+      <div className="flex items-baseline justify-between gap-4 px-3 pb-3">
         <span className="text-[17px] tabular-nums">From {formatPrice(product.price_from)}</span>
         {product.in_stock ? (
-          <span className="text-[17px] text-brand">Details</span>
+          <span className="flex items-center self-center text-[17px] text-brand">
+            Details
+            <ChevronRight size={18} aria-hidden="true" />
+          </span>
         ) : (
           <span className="text-[17px] text-muted">Sold out</span>
         )}
@@ -92,7 +109,7 @@ export default function ProductList() {
       {status === 'loading' && (
         <div className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]" aria-busy="true">
           {PLACEHOLDERS.map((n) => (
-            <div key={n} className="min-h-[340px] rounded-[28px] bg-[#ebebed]" />
+            <div key={n} className="min-h-[440px] rounded-[28px] bg-[#ebebed]" />
           ))}
         </div>
       )}
@@ -106,8 +123,9 @@ export default function ProductList() {
           <button
             type="button"
             onClick={retry}
-            className="h-11 cursor-pointer rounded-full bg-brand px-6 text-[15px] font-medium text-white hover:bg-brand-hover"
+            className="flex h-11 cursor-pointer items-center gap-2 rounded-full bg-brand px-6 text-[15px] font-medium text-white hover:bg-brand-hover"
           >
+            <RotateCw size={17} aria-hidden="true" />
             Try again
           </button>
         </div>
@@ -136,8 +154,13 @@ export default function ProductList() {
                 type="button"
                 onClick={showMore}
                 disabled={loadingMore}
-                className="h-12 cursor-pointer rounded-full bg-white px-8 text-[17px] font-medium hover:bg-[#fbfbfd] disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-12 cursor-pointer items-center gap-2 rounded-full bg-white px-8 text-[17px] font-medium hover:bg-[#fbfbfd] disabled:cursor-not-allowed disabled:opacity-60"
               >
+                {loadingMore ? (
+                  <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={18} aria-hidden="true" />
+                )}
                 {loadingMore ? 'Loading…' : 'Show more'}
               </button>
             </div>
