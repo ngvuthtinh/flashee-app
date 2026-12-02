@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#a1a1a6"/>
+  <ellipse cx="400" cy="645" rx="250" ry="18" fill="#000" opacity="0.12"/>
+  <g>
+    <path fill="#e5e5ea" d="M300 190c25-45 175-45 200 0l130 75 55 235-85 25-40-130v225H240V395l-40 130-85-25 55-235z"/>
+    <path fill="none" stroke="#636366" stroke-width="16" d="M310 190c10 120 170 120 180 0M300 500h200l25 90H275z"/>
+  </g>
+  <text x="400" y="725" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" fill="#1d1d1f">Essentials Hoodie · Grey</text>
+</svg>

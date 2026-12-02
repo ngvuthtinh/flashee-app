@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#ffffff"/>
+  <ellipse cx="400" cy="645" rx="250" ry="18" fill="#000" opacity="0.12"/>
+  <g>
+    <path fill="#e3e3e8" d="M310 190h180l165 90-55 115-80-35v260H280V360l-80 35-55-115z"/>
+    <path fill="none" stroke="#aeaeb2" stroke-width="16" d="M320 192c15 80 145 80 160 0"/>
+  </g>
+  <text x="400" y="725" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" fill="#1d1d1f">Trefoil Tee · White</text>
+</svg>

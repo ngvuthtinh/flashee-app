@@ -43,6 +43,7 @@ export interface ProductListItem {
     description: string | null;
     price_from: string;
     in_stock: boolean;
+    thumbnail_url: string | null;
 }
 
 export interface PublicVariant {
@@ -53,9 +54,16 @@ export interface PublicVariant {
     in_stock: boolean;
 }
 
+export interface PublicImage {
+    color: string | null;
+    image_url: string;
+    is_thumbnail: boolean;
+}
+
 export interface ProductDetail {
     id: string;
     name: string;
     description: string | null;
     variants: PublicVariant[];
+    images: PublicImage[];
 }

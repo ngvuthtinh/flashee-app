@@ -1,12 +1,13 @@
 import pool from '../config/db';
 import { Db } from '../database/transaction';
-import { ProductListItem, PublicVariant } from '../model/Product';
+import { ProductListItem, PublicVariant, PublicImage } from '../model/Product';
 
 export const productRepository = {
     async findActivePage(limit: number, after: string | null, db: Db = pool): Promise<ProductListItem[]> {
         const query = `SELECT p.id, p.name, p.description,
                               MIN(v.price) AS price_from,
-                              BOOL_OR(v.stock_quantity > 0) AS in_stock
+                              BOOL_OR(v.stock_quantity > 0) AS in_stock,
+                              (SELECT i.image_url FROM product_images i WHERE i.product_id = p.id AND i.is_thumbnail) AS thumbnail_url
                        FROM products p
                        JOIN product_variants v ON v.product_id = p.id AND v.is_active
                        WHERE p.is_active AND ($2::uuid IS NULL OR p.id > $2)
@@ -29,6 +30,15 @@ export const productRepository = {
                        WHERE product_id = $1 AND is_active
                        ORDER BY id;`;
         const result = await db.query<PublicVariant>(query, [productId]);
+        return result.rows;
+    },
+
+    async findImages(productId: string, db: Db = pool): Promise<PublicImage[]> {
+        const query = `SELECT color, image_url, is_thumbnail
+                   FROM product_images
+                   WHERE product_id = $1
+                   ORDER BY is_thumbnail DESC, id;`;
+        const result = await db.query<PublicImage>(query, [productId]);
         return result.rows;
     },
 }

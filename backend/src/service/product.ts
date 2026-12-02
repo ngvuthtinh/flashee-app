@@ -20,7 +20,10 @@ export const productService = {
         if (!product) {
             throw AppError.notFound('Product not found');
         }
-        const variants = await productRepository.findActiveVariants(id);
-        return { ...product, variants };
+        const [variants, images] = await Promise.all([
+            productRepository.findActiveVariants(id),
+            productRepository.findImages(id),
+        ]);
+        return { ...product, variants, images };
     },
 } 
