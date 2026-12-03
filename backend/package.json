@@ -14,7 +14,8 @@
     "db:seed": "tsx src/database/seed.ts",
     "job:cleanup": "tsx src/jobs/cleanup.ts",
     "test:oversell": "tsx src/scripts/oversell.ts",
-    "test:deadlock": "tsx src/scripts/deadlock.ts"
+    "test:deadlock": "tsx src/scripts/deadlock.ts",
+    "test:double": "tsx src/scripts/double-submit.ts"
   },
   "repository": {
     "type": "git",
