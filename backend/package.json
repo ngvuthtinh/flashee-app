@@ -12,7 +12,9 @@
     "db:migrate:down": "tsx src/database/migrate.ts down",
     "db:migrate:create": "node-pg-migrate create -m src/database/migrations -j sql",
     "db:seed": "tsx src/database/seed.ts",
-    "job:cleanup": "tsx src/jobs/cleanup.ts"
+    "job:cleanup": "tsx src/jobs/cleanup.ts",
+    "test:oversell": "tsx src/scripts/oversell.ts",
+    "test:deadlock": "tsx src/scripts/deadlock.ts"
   },
   "repository": {
     "type": "git",
