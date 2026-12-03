@@ -42,3 +42,12 @@ export interface Review {
     created_at: Date;
     updated_at?: Date;
 }
+
+export interface CheckoutLine {
+    id: string;
+    product_variant_id: string;
+    quantity: number;
+    unit_price: string;
+    stock_quantity: number;
+    available: boolean;
+}

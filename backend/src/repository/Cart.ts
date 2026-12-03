@@ -2,6 +2,7 @@ import { v7 as uuidv7 } from 'uuid';
 import pool from '../config/db';
 import { Db } from '../database/transaction';
 import { CartItemView } from '../model/Cart';
+import { CheckoutLine } from '../model/Order';
 
 export const cartRepository = {
     async getOrCreateCartId(userId: string, db: Db = pool): Promise<string> {
@@ -65,5 +66,26 @@ export const cartRepository = {
                    RETURNING id, product_variant_id, quantity;`;
         const result = await db.query(query, [itemId, userId, quantity]);
         return result.rows[0] || null;
+    },
+
+    async findForCheckout(userId: string, itemIds: string[], db: Db = pool) {
+        const query = `SELECT ci.id, ci.product_variant_id, ci.quantity,
+                          v.price AS unit_price, v.stock_quantity,
+                          (v.is_active AND p.is_active) AS available
+                   FROM carts c
+                   JOIN cart_items ci ON ci.cart_id = c.id
+                   JOIN product_variants v ON v.id = ci.product_variant_id
+                   JOIN products p ON p.id = v.product_id
+                   WHERE c.user_id = $1 AND ci.id = ANY($2::uuid[])
+                   ORDER BY ci.product_variant_id;`;
+        const result = await db.query<CheckoutLine>(query, [userId, itemIds]);
+        return result.rows;
+    },
+
+    async deleteItems(userId: string, itemIds: string[], db: Db = pool): Promise<void> {
+        await db.query(
+            `DELETE FROM cart_items WHERE id = ANY($1::uuid[]) 
+            AND cart_id = (SELECT id FROM carts WHERE user_id = $2);`, [itemIds, userId],
+        );
     },
 };

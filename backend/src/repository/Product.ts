@@ -41,4 +41,16 @@ export const productRepository = {
         const result = await db.query<PublicImage>(query, [productId]);
         return result.rows;
     },
+
+    // Check and subtract in one statement: after waiting on the row lock, Postgres re-checks the
+    // WHERE clause against the latest committed value, so concurrent buyers cannot oversell.
+    async decrementStock(variantId: string, quantity: number, db: Db = pool): Promise<boolean> {
+        const result = await db.query(
+            `UPDATE product_variants
+             SET stock_quantity = stock_quantity - $2
+             WHERE id = $1 AND stock_quantity >= $2;`,
+            [variantId, quantity],
+        );
+        return result.rowCount === 1;
+    },
 }

@@ -6,6 +6,7 @@ import { errorHandler } from './middleware/errorHandler';
 import authRoutes from './routes/auth';
 import productRoutes from './routes/product'
 import cartRoutes from './routes/cart'
+import orderRoutes from './routes/order'
 import { googleConfig } from './config/google';
 import redis from './config/redis';
 
@@ -26,6 +27,7 @@ app.get('/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/product', productRoutes);
 app.use('/api/cart', cartRoutes);
+app.use('/api/orders', orderRoutes);
 app.use(errorHandler);
 
 async function start() {
