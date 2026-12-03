@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Eye, EyeOff, LoaderCircle, LogIn, UserPlus } from 'lucide-react'
 import { api, ApiError, describeError, type User } from './api'
 import StoreHeader from './StoreHeader'
+import { Spinner } from './Spinner'
 
 type Mode = 'login' | 'signup'
 
@@ -83,6 +84,15 @@ export default function LoginPage({ initialError, onAuthenticated }: LoginPagePr
   const [error, setError] = useState<string | null>(initialError)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
+
+  const [leaving, setLeaving] = useState(false)
+
+  // Coming back with the browser's Back button can restore this page as it was: unlock the button again.
+  useEffect(() => {
+    const unlock = () => setLeaving(false)
+    window.addEventListener('pageshow', unlock)
+    return () => window.removeEventListener('pageshow', unlock)
+  }, [])
 
   const isSignup = mode === 'signup'
 
@@ -186,10 +196,14 @@ export default function LoginPage({ initialError, onAuthenticated }: LoginPagePr
 
           <button
             type="button"
-            onClick={() => api.startGoogleLogin()}
-            className="flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full border border-line bg-white text-base font-medium hover:bg-[#fafafc]"
+            disabled={leaving || submitting}
+            onClick={() => {
+              setLeaving(true)
+              api.startGoogleLogin()
+            }}
+            className="flex h-12 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 items-center justify-center gap-2.5 rounded-full border border-line bg-white text-base font-medium hover:bg-[#fafafc]"
           >
-            <GoogleMark />
+            {leaving ? <Spinner /> : <GoogleMark />}
             Continue with Google
           </button>
         </div>

@@ -5,6 +5,7 @@ import { api, describeError, type Cart, type CartItem } from './api'
 import { formatPrice, toneFor } from './format'
 import Picture from './Picture'
 import Stepper from './Stepper'
+import { Loading, Spinner } from './Spinner'
 
 const canBuy = (item: CartItem) => item.available && item.in_stock
 
@@ -12,7 +13,8 @@ const MAX_ORDER_ITEMS = 50 // same limit as the backend validation
 const checkbox = 'h-5 w-5 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed'
 
 // Inline "are you sure", so a mis-tap never deletes something.
-function Confirm({ question, busy, onYes, onNo }: { question: string; busy: boolean; onYes: () => void; onNo: () => void }) {
+function Confirm(props: { question: string; busy: boolean; pending: boolean; onYes: () => void; onNo: () => void }) {
+  const { question, busy, pending, onYes, onNo } = props
   return (
     <div role="alertdialog" aria-label={question} className="reveal flex flex-wrap items-center justify-end gap-3">
       <span className="mr-auto text-[15px] font-medium">{question}</span>
@@ -23,8 +25,9 @@ function Confirm({ question, busy, onYes, onNo }: { question: string; busy: bool
         type="button"
         disabled={busy}
         onClick={onYes}
-        className="h-9 cursor-pointer rounded-full bg-danger px-4 text-[15px] font-medium text-white disabled:opacity-50"
+        className="flex h-9 cursor-pointer items-center gap-2 rounded-full bg-danger px-4 text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
+        {pending && <Spinner size={15} />}
         Remove
       </button>
     </div>
@@ -34,6 +37,7 @@ function Confirm({ question, busy, onYes, onNo }: { question: string; busy: bool
 interface RowProps {
   item: CartItem
   busy: boolean
+  pending: boolean // this row is the one being changed
   onQuantity: (item: CartItem, quantity: number) => void
   onRemove: (item: CartItem) => void
   // Only rows that can be bought get a checkbox.
@@ -41,7 +45,7 @@ interface RowProps {
   onSelect?: (item: CartItem, selected: boolean) => void
 }
 
-function Row({ item, busy, onQuantity, onRemove, selected = false, onSelect }: RowProps) {
+function Row({ item, busy, pending, onQuantity, onRemove, selected = false, onSelect }: RowProps) {
   const [confirming, setConfirming] = useState(false)
   const buyable = canBuy(item)
   const variant = [item.color, item.size].filter(Boolean).join(', ')
@@ -89,9 +93,10 @@ function Row({ item, busy, onQuantity, onRemove, selected = false, onSelect }: R
         </div>
 
         {confirming ? (
-          <Confirm question="Remove this item?" busy={busy} onYes={() => onRemove(item)} onNo={() => setConfirming(false)} />
+          <Confirm question="Remove this item?" busy={busy} pending={pending} onYes={() => onRemove(item)} onNo={() => setConfirming(false)} />
         ) : (
           <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
             {buyable ? (
               <Stepper
                 value={item.quantity}
@@ -103,6 +108,12 @@ function Row({ item, busy, onQuantity, onRemove, selected = false, onSelect }: R
             ) : (
               <span className="text-[15px] text-muted tabular-nums">Quantity {item.quantity}</span>
             )}
+            {pending && (
+              <span role="status" aria-label="Updating" className="text-muted">
+                <Spinner />
+              </span>
+            )}
+            </div>
             <button
               type="button"
               disabled={busy}
@@ -121,7 +132,9 @@ function Row({ item, busy, onQuantity, onRemove, selected = false, onSelect }: R
 
 export default function CartPage({ onCount }: { onCount: (count: number) => void }) {
   const [cart, setCart] = useState<Cart | null>(null)
-  const [busy, setBusy] = useState(false)
+  // What is being changed right now: a cart item id, or 'unavailable' for "remove all".
+  const [pending, setPending] = useState<string | null>(null)
+  const busy = pending !== null
   const [error, setError] = useState('')
   const [clearing, setClearing] = useState(false)
   const navigate = useNavigate()
@@ -151,8 +164,8 @@ export default function CartPage({ onCount }: { onCount: (count: number) => void
 
   // Change the cart on the server, then reload it: prices and stock shown are always the server's.
   // The reload also runs after a failure, so a row that is already gone disappears.
-  async function mutate(change: () => Promise<void>) {
-    setBusy(true)
+  async function mutate(target: string, change: () => Promise<void>) {
+    setPending(target)
     setError('')
     try {
       await change()
@@ -164,11 +177,11 @@ export default function CartPage({ onCount }: { onCount: (count: number) => void
     } catch (err) {
       setError(describeError(err))
     }
-    setBusy(false)
+    setPending(null)
   }
 
-  const changeQuantity = (item: CartItem, quantity: number) => mutate(() => api.updateCartItem(item.id, quantity))
-  const remove = (item: CartItem) => mutate(() => api.removeCartItem(item.id))
+  const changeQuantity = (item: CartItem, quantity: number) => mutate(item.id, () => api.updateCartItem(item.id, quantity))
+  const remove = (item: CartItem) => mutate(item.id, () => api.removeCartItem(item.id))
 
   const items = cart?.items ?? []
   const buyable = items.filter(canBuy)
@@ -197,7 +210,7 @@ export default function CartPage({ onCount }: { onCount: (count: number) => void
   }
 
   async function removeUnavailable() {
-    await mutate(async () => {
+    await mutate('unavailable', async () => {
       for (const item of unavailable) await api.removeCartItem(item.id)
     })
     setClearing(false)
@@ -209,6 +222,7 @@ export default function CartPage({ onCount }: { onCount: (count: number) => void
         key={item.id}
         item={item}
         busy={busy}
+        pending={pending === item.id}
         onQuantity={changeQuantity}
         onRemove={remove}
         selected={picked.has(item.id)}
@@ -228,7 +242,7 @@ export default function CartPage({ onCount }: { onCount: (count: number) => void
         </p>
       )}
 
-      {!cart && !error && <p className="text-[17px] text-muted">Loading…</p>}
+      {!cart && !error && <Loading className="py-16" />}
 
       {cart && items.length === 0 && (
         <div className="reveal flex flex-col items-center gap-4 rounded-[28px] bg-white px-8 py-16 text-center">
@@ -273,6 +287,7 @@ export default function CartPage({ onCount }: { onCount: (count: number) => void
                     <Confirm
                       question={`Remove all ${unavailable.length} unavailable?`}
                       busy={busy}
+                      pending={pending === 'unavailable'}
                       onYes={removeUnavailable}
                       onNo={() => setClearing(false)}
                     />

@@ -109,7 +109,7 @@ export default function ProductList() {
       {status === 'loading' && (
         <div className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]" aria-busy="true">
           {PLACEHOLDERS.map((n) => (
-            <div key={n} className="min-h-[440px] rounded-[28px] bg-[#ebebed]" />
+            <div key={n} className="min-h-[440px] animate-pulse rounded-[28px] bg-[#ebebed]" />
           ))}
         </div>
       )}

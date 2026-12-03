@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ChevronLeft, CircleCheck, LoaderCircle } from 'lucide-react'
 import { Link, Navigate, useLocation } from 'react-router'
-import { api, describeError, type CartItem, type Order } from './api'
+import { api, ApiError, describeError, type CartItem, type Order } from './api'
 import { formatPrice, toneFor } from './format'
 import Picture from './Picture'
+import { Loading } from './Spinner'
 
 const page = 'mx-auto w-full max-w-[760px] px-5 pb-20 sm:px-8'
 const card = 'rounded-[28px] bg-white p-6 sm:p-8'
@@ -67,6 +68,8 @@ function Review({ ids, onOrdered }: { ids: string[]; onOrdered: () => void }) {
   const [placing, setPlacing] = useState(false)
   const [placed, setPlaced] = useState<Order | null>(null)
   const [error, setError] = useState('')
+  // One key per distinct request: a retry of the same order reuses it, a changed order gets a new one.
+  const attempt = useRef<{ payload: string; key: string } | null>(null)
 
   // Read the cart again here, so the invoice shows the server's current prices and stock.
   useEffect(() => {
@@ -98,21 +101,24 @@ function Review({ ids, onOrdered }: { ids: string[]; onOrdered: () => void }) {
     }
     setPlacing(true)
     setError('')
+    const itemIds = lines.map((item) => item.id)
+    const payload = JSON.stringify([[...itemIds].sort(), address.trim()])
+    if (attempt.current?.payload !== payload) attempt.current = { payload, key: crypto.randomUUID() }
     try {
-      const order = await api.createOrder(
-        lines.map((item) => item.id),
-        address.trim(),
-      )
+      const order = await api.createOrder(itemIds, address.trim(), attempt.current.key)
       setPlaced(order)
       onOrdered()
       window.scrollTo(0, 0)
     } catch (err) {
       setError(describeError(err))
-      // Something changed (stock, price, item gone): reload so the invoice shows it.
-      await api
-        .getCart()
-        .then((cart) => setItems(cart.items))
-        .catch(() => undefined)
+      // Stock or item changed: reload so the invoice shows it. Not on a network or server error: the order may
+      // have been created with the response lost, and the items must stay here so the user can retry it.
+      if (err instanceof ApiError && (err.status === 404 || err.status === 409)) {
+        await api
+          .getCart()
+          .then((cart) => setItems(cart.items))
+          .catch(() => undefined)
+      }
     }
     setPlacing(false)
   }
@@ -130,7 +136,7 @@ function Review({ ids, onOrdered }: { ids: string[]; onOrdered: () => void }) {
           {error}
         </p>
       )}
-      {!items && !error && <p className="text-[17px] text-muted">Loading…</p>}
+      {!items && !error && <Loading className="py-16" />}
       {changed && (
         <p role="alert" className="mb-5 rounded-2xl bg-danger/8 px-5 py-4 text-[15px] text-danger">
           Some items you picked can no longer be ordered. Go back to your cart and choose again.

@@ -8,6 +8,7 @@ import CheckoutPage from './CheckoutPage'
 import ProductList from './ProductList'
 import ProductView from './ProductView'
 import StoreHeader from './StoreHeader'
+import { Loading } from './Spinner'
 
 type Session = { status: 'loading' } | { status: 'out' } | { status: 'in'; user: User }
 
@@ -102,7 +103,7 @@ export default function App() {
 
   let account
   if (session.status === 'loading') {
-    account = <div className="grid min-h-svh place-items-center text-muted">Loading…</div>
+    account = <Loading className="min-h-svh" />
   } else if (session.status === 'out') {
     account = (
       <LoginPage
@@ -129,7 +130,7 @@ export default function App() {
 
   let cart
   if (session.status === 'loading') {
-    cart = <p className="p-8 text-center text-muted">Loading…</p>
+    cart = <Loading className="p-8" />
   } else if (session.status === 'out') {
     cart = <Navigate to="/account" replace state={{ from: '/cart' }} />
   } else {
@@ -138,7 +139,7 @@ export default function App() {
 
   let checkout
   if (session.status === 'loading') {
-    checkout = <p className="p-8 text-center text-muted">Loading…</p>
+    checkout = <Loading className="p-8" />
   } else if (session.status === 'out') {
     checkout = <Navigate to="/account" replace state={{ from: '/cart' }} />
   } else {

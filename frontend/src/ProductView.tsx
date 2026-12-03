@@ -6,6 +6,7 @@ import { flyToCart } from './flyToCart'
 import { formatPrice, toneFor } from './format'
 import Picture from './Picture'
 import Stepper from './Stepper'
+import { Spinner } from './Spinner'
 
 type State =
   | { status: 'loading' }
@@ -130,7 +131,6 @@ function Detail({ product, user, onAdded }: DetailProps) {
       setAdding(false)
       return
     }
-    setAdding(false)
 
     const summary = [product.name, variant.color, variant.size].filter(Boolean).join(', ')
     await flyToCart(stageRef.current, buttonRef.current, tone.bg, shownImage)
@@ -138,6 +138,7 @@ function Detail({ product, user, onAdded }: DetailProps) {
     onAdded()
     setToast(`${quantity} × ${summary}`)
     setToastId((n) => n + 1)
+    setAdding(false)
   }
 
   return (
@@ -280,7 +281,7 @@ function Detail({ product, user, onAdded }: DetailProps) {
             disabled={soldOut || adding || user === undefined}
             className="mt-4 flex h-13 cursor-pointer items-center justify-center gap-2 rounded-full bg-brand text-[17px] font-medium text-white transition-transform duration-200 hover:bg-brand-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
           >
-            <ShoppingCart size={20} aria-hidden="true" />
+            {adding ? <Spinner size={20} /> : <ShoppingCart size={20} aria-hidden="true" />}
             {adding ? 'Adding…' : 'Add to cart'}
           </button>
           <p role="alert" className="min-h-6 pt-2 text-[15px] text-danger">
@@ -346,7 +347,7 @@ function ProductLoader({ id, user, onAdded }: { id: string } & Omit<DetailProps,
 
       {state.status === 'loading' && (
         <div className="grid gap-8 lg:grid-cols-[1.25fr_1fr] lg:gap-14" aria-busy="true">
-          <div className="aspect-square rounded-[28px] bg-[#ebebed]" />
+          <div className="aspect-square animate-pulse rounded-[28px] bg-[#ebebed]" />
         </div>
       )}
 

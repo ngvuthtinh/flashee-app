@@ -18,6 +18,7 @@ import {
 import { Link } from 'react-router'
 import { api, ApiError, describeError, type ApiResult, type User } from './api'
 import StoreHeader from './StoreHeader'
+import { Spinner } from './Spinner'
 
 interface AccountPageProps {
   user: User
@@ -76,7 +77,8 @@ function memberSince(createdAt: string | undefined): string | null {
 }
 
 export default function AccountPage({ user, cartCount, onUserChange, onLoggedOut }: AccountPageProps) {
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<'google' | 'logout' | 'api' | null>(null)
+  const busy = pending !== null
   const [confirmingLogout, setConfirmingLogout] = useState(false)
   const [last, setLast] = useState<{ status: number; body: unknown } | null>(null)
   // The OAuth callback redirects back here with ?linked=google or ?link_error=<reason>.
@@ -93,18 +95,18 @@ export default function AccountPage({ user, cartCount, onUserChange, onLoggedOut
   }, [])
 
   async function connectGoogle() {
-    setBusy(true)
+    setPending('google')
     setNotice(null)
     try {
       await api.startGoogleLink() // leaves the page on success
     } catch (err) {
       setNotice({ ok: false, text: describeError(err) })
-      setBusy(false)
+      setPending(null)
     }
   }
 
   async function logout() {
-    setBusy(true)
+    setPending('logout')
     try {
       await api.logout()
     } catch {
@@ -115,7 +117,7 @@ export default function AccountPage({ user, cartCount, onUserChange, onLoggedOut
 
   // Developer tools: run one API call and show whatever the server answered.
   async function run(call: () => Promise<ApiResult<unknown>>) {
-    setBusy(true)
+    setPending('api')
     try {
       const result = await call()
       setLast({ status: result.status, body: result.body })
@@ -124,7 +126,7 @@ export default function AccountPage({ user, cartCount, onUserChange, onLoggedOut
       if (err instanceof ApiError) setLast({ status: err.status, body: err.body })
       else setLast({ status: 0, body: { message: describeError(err) } })
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
 
@@ -198,7 +200,7 @@ export default function AccountPage({ user, cartCount, onUserChange, onLoggedOut
 
             <div className={`${panel} divide-y divide-line/60`}>
               <button type="button" onClick={connectGoogle} disabled={busy} className={actionRow}>
-                <RowContent icon={Link2} label="Connect Google" note="Sign in faster" />
+                <RowContent icon={Link2} label="Connect Google" note={pending === 'google' ? <Spinner /> : 'Sign in faster'} />
               </button>
               {confirmingLogout ? (
                 <div role="alertdialog" aria-label="Log out?" className="flex min-h-16 flex-wrap items-center gap-3 px-6 py-3">
@@ -214,8 +216,9 @@ export default function AccountPage({ user, cartCount, onUserChange, onLoggedOut
                     type="button"
                     disabled={busy}
                     onClick={logout}
-                    className="h-9 cursor-pointer rounded-full bg-danger px-4 text-[15px] font-medium text-white disabled:opacity-50"
+                    className="flex h-9 cursor-pointer items-center gap-2 rounded-full bg-danger px-4 text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
                   >
+                    {pending === 'logout' && <Spinner size={15} />}
                     Log out
                   </button>
                 </div>
@@ -238,6 +241,11 @@ export default function AccountPage({ user, cartCount, onUserChange, onLoggedOut
             <p className="text-[15px] text-muted">
               Access token lasts about 15 minutes. The refresh token lives in an httpOnly cookie.
             </p>
+            {pending === 'api' && (
+              <span role="status" aria-label="Waiting for the server" className="text-muted">
+                <Spinner />
+              </span>
+            )}
             <div className="flex flex-wrap gap-3">
               <button type="button" onClick={reloadAccount} disabled={busy} className={devButton}>
                 <RotateCw size={16} aria-hidden="true" />

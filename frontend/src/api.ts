@@ -149,9 +149,9 @@ function clearSession() {
 async function request<T>(
   method: string,
   path: string,
-  opts: { body?: unknown; auth?: boolean } = {},
+  opts: { body?: unknown; auth?: boolean; headers?: Record<string, string> } = {},
 ): Promise<ApiResult<T>> {
-  const headers: Record<string, string> = {}
+  const headers: Record<string, string> = { ...opts.headers }
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
   if (opts.auth && accessToken) headers['Authorization'] = `Bearer ${accessToken}`
 
@@ -191,13 +191,18 @@ function refresh(): Promise<ApiResult<RefreshData>> {
 }
 
 // Call a protected endpoint; if the access token expired (401), refresh once and retry.
-async function authed<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
+async function authed<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers?: Record<string, string>,
+): Promise<ApiResult<T>> {
   try {
-    return await request<T>(method, path, { auth: true, body })
+    return await request<T>(method, path, { auth: true, body, headers })
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
       await refresh()
-      return request<T>(method, path, { auth: true, body })
+      return request<T>(method, path, { auth: true, body, headers })
     }
     throw err
   }
@@ -262,11 +267,14 @@ export const api = {
   },
 
   // Checkout: only the listed cart items are ordered, the rest stay in the cart.
-  async createOrder(cartItemIds: string[], shippingAddress: string) {
-    const result = await authed<{ order: Order }>('POST', '/api/orders', {
-      cart_item_ids: cartItemIds,
-      shipping_address: shippingAddress,
-    })
+  // Sending the same idempotencyKey again returns the order already created instead of making a second one.
+  async createOrder(cartItemIds: string[], shippingAddress: string, idempotencyKey: string) {
+    const result = await authed<{ order: Order }>(
+      'POST',
+      '/api/orders',
+      { cart_item_ids: cartItemIds, shipping_address: shippingAddress },
+      { 'Idempotency-Key': idempotencyKey },
+    )
     return result.body.data.order
   },
 
