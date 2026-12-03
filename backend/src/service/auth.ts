@@ -10,6 +10,7 @@ import { oauthAccountRepository } from '../repository/OAuthAccount';
 import { GoogleProfile } from './googleOAuth';
 import { sessionService } from './session';
 import { sessionRepository } from '../repository/Session';
+import {isUniqueViolation} from '../database/errors';
 
 const jwtSecretEnv = process.env['JWT_SECRET'];
 if (!jwtSecretEnv) {
@@ -63,16 +64,6 @@ async function startSession(userId: string, userAgent: string | null, db: Db = p
     return { sessionId: session.id, refreshToken: token };
 }
 
-function isUniqueViolation(error: unknown, constraint: string): boolean {
-    return (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === '23505' &&
-        'constraint' in error &&
-        error.constraint === constraint
-    );
-}
 
 function decodeAccessToken(token: string): { sid: string } | null {
     try {

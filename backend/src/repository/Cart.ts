@@ -82,10 +82,10 @@ export const cartRepository = {
         return result.rows;
     },
 
-    async deleteItems(userId: string, itemIds: string[], db: Db = pool): Promise<void> {
-        await db.query(
+    async deleteItems(userId: string, itemIds: string[], db: Db = pool): Promise<number> {
+         const result = await db.query(
             `DELETE FROM cart_items WHERE id = ANY($1::uuid[]) 
-            AND cart_id = (SELECT id FROM carts WHERE user_id = $2);`, [itemIds, userId],
-        );
+            AND cart_id = (SELECT id FROM carts WHERE user_id = $2);`, [itemIds, userId]);
+        return result.rowCount ?? 0;
     },
 };
