@@ -4,6 +4,7 @@ import { api, type User } from './api'
 import LoginPage from './LoginPage'
 import AccountPage from './AccountPage'
 import CartPage from './CartPage'
+import CheckoutPage from './CheckoutPage'
 import ProductList from './ProductList'
 import ProductView from './ProductView'
 import StoreHeader from './StoreHeader'
@@ -135,6 +136,15 @@ export default function App() {
     cart = <CartPage onCount={setCartCount} />
   }
 
+  let checkout
+  if (session.status === 'loading') {
+    checkout = <p className="p-8 text-center text-muted">Loading…</p>
+  } else if (session.status === 'out') {
+    checkout = <Navigate to="/account" replace state={{ from: '/cart' }} />
+  } else {
+    checkout = <CheckoutPage onOrdered={refreshCartCount} />
+  }
+
   return (
     <Routes>
       {/* A signed-out visitor shows no badge, even if a previous account had items. */}
@@ -142,6 +152,7 @@ export default function App() {
         <Route index element={<ProductList />} />
         <Route path="product/:id" element={<ProductView user={headerUser} onAdded={refreshCartCount} />} />
         <Route path="cart" element={cart} />
+        <Route path="checkout" element={checkout} />
       </Route>
       <Route path="account" element={account} />
       <Route path="*" element={<Navigate to="/" replace />} />

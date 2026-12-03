@@ -90,6 +90,15 @@ export interface Cart {
   subtotal: string
 }
 
+export interface Order {
+  id: string
+  order_code: string
+  status: 'PENDING' | 'PAID' | 'CANCELLED'
+  payment_status: 'UNPAID' | 'PAID'
+  total_amount: string
+  shipping_address: string
+}
+
 interface Envelope<T> {
   success: boolean
   message?: string
@@ -250,6 +259,15 @@ export const api = {
 
   async removeCartItem(itemId: string) {
     await authed('DELETE', `/api/cart/items/${encodeURIComponent(itemId)}`)
+  },
+
+  // Checkout: only the listed cart items are ordered, the rest stay in the cart.
+  async createOrder(cartItemIds: string[], shippingAddress: string) {
+    const result = await authed<{ order: Order }>('POST', '/api/orders', {
+      cart_item_ids: cartItemIds,
+      shipping_address: shippingAddress,
+    })
+    return result.body.data.order
   },
 
   // Full-page navigation (not fetch): the browser must follow the redirect chain through Google.
