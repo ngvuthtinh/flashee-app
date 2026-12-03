@@ -34,7 +34,7 @@ Nguyên tắc: làm CRUD trước, **gắn authorization vào từng endpoint ng
 
 Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)? / chỉ chủ sở hữu (kiểm tra ownership ở service, chống IDOR)? / chỉ admin (`protect` + `restrictTo('ADMIN')`)? Mặc định từ chối, route công khai phải chọn có chủ đích.
 
-**Thứ tự theo hành trình khách hàng (xem → giỏ → mua), admin làm sau** vì admin chưa có người dùng và seed đã đủ dữ liệu để thử (có sẵn hàng giới hạn tồn kho 5 và 3 cho race condition). **Đang ở bước 3** (xong 3a đến 3e; kế tiếp là 3f).
+**Thứ tự theo hành trình khách hàng (xem → giỏ → mua), admin làm sau** vì admin chưa có người dùng và seed đã đủ dữ liệu để thử (có sẵn hàng giới hạn tồn kho 5 và 3 cho race condition). **Đang ở bước 4** (thanh toán; bước 3 còn 3g, làm sau).
 
 - [x] **1. Khép lại phần xem sản phẩm** (Task 5) ✅ (còn mục tuỳ chọn)
   - [x] Schema có ràng buộc + `is_active`; seed `004_products.sql` (13 sản phẩm, 33 variant, gồm sản phẩm ẩn và hàng giới hạn).
@@ -62,10 +62,20 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
     - [x] Atomic conditional update (`decrementStock`, đang dùng): 3 lần đều đúng 5 đơn / 15 lỗi 409, kho 0; 50 đến 76 ms (20 request). Test tuần tự vẫn đạt.
     - [x] `SELECT ... FOR UPDATE OF v` + tính ở app: đúng ở mọi vòng nhưng chậm hơn. Bench 2 lượt, mỗi tình huống 10 vòng (thời gian cả đợt, trung bình 2 lượt; atomic → for update): 20 request/kho 5: 53 → 79 ms; 100/kho 5: 135 → 225 ms; 20/kho 20: 103 → 110 ms; 100/kho 100: 444 → 521 ms (khoảng 225 → 190 đơn/giây). Chênh lớn nhất khi phần lớn bị hết hàng: `FOR UPDATE` bắt cả request bị từ chối xếp hàng chờ khoá. **Giữ `decrementStock`.** (Đo trên máy local, app và DB cùng máy.)
   - [x] 3e. Đơn nhiều variant: `npm run test:deadlock` (20 khách mua 2 món, nửa bỏ vào giỏ theo thứ tự ngược). Trước khi sửa: 12 đến 17 đơn lỗi 500, Postgres đếm 12 đến 17 deadlock, 4 đến 8 giây. Sau khi khoá theo `product_variant_id`: 20/20 đơn, 0 deadlock, 115 đến 140 ms. **Quy ước:** chỗ nào khoá nhiều variant (huỷ đơn, nhập hàng) cũng phải theo thứ tự `variant_id`.
-  - [ ] 3f. Header `Idempotency-Key`: UNIQUE `(user_id, key)`, lưu cùng transaction với đơn, gửi lại trả **đơn cũ**, cùng key khác nội dung → 422; test bằng cách bắn cùng một key đồng thời.
-  - [ ] 3g. Isolation levels (`READ COMMITTED` / `REPEATABLE READ` / `SERIALIZABLE`).
-- [ ] **4. Admin** ⬜: `POST/PUT/DELETE` sản phẩm (`protect` + `restrictTo('ADMIN')`, soft delete qua `is_active`, tạo product kèm variants trong transaction, lỗi UNIQUE → 409), nhập hàng, route ban / thu hồi session (Task 3, dùng `sessionService.revokeAllByUser`, chốt số phận `/logout-all`), xem đơn hàng.
-- [ ] **5. Error shape nhất quán** cho mọi endpoint (làm lúc nào cũng được, rõ giá trị hơn khi đã có nhiều endpoint).
+  - [x] 3f. Header `Idempotency-Key` (backend): UNIQUE `(user_id, key)`, lưu cùng transaction với đơn, gửi lại trả **đơn cũ**, cùng key khác nội dung → 422. `npm run test:double`: 10 request cùng key đều 201 và cùng một đơn; không key thì 1 đơn + 9 lỗi 409; đơn thất bại không chiếm key.
+    - [x] Frontend gửi header (`CheckoutPage`: cùng nội dung đơn thì gửi lại dùng key cũ, đổi nội dung thì key mới). Key nằm trong bộ nhớ trang, F5 thì mất (khi đó còn lớp chặn 409 theo món trong giỏ).
+    - [x] Frontend có vòng xoay và khoá nút ở các thao tác đang chờ server (chỉ là trải nghiệm, server vẫn là lớp bảo vệ thật).
+    - [ ] Chưa làm: key không bao giờ hết hạn (hệ thống thật thường giữ khoảng 24 giờ).
+  - [ ] 3g. Isolation levels (`READ COMMITTED` / `REPEATABLE READ` / `SERIALIZABLE`). *Để sau, không chặn thanh toán.*
+- [ ] **4. Thanh toán (cổng giả)** ⬜: ACID trong DB; giữa hai hệ thống dùng retry, idempotency, đối soát. Không cần admin trước.
+  - [ ] 4a. Migration ràng buộc cho `payments` (trạng thái, một `PENDING` và một `SUCCEEDED` mỗi đơn, `transaction_id` UNIQUE).
+  - [ ] 4b. `POST /api/orders/:id/payments` (chủ đơn; số tiền lấy từ DB; gọi lại trả cùng một thanh toán đang chờ).
+  - [ ] 4c. Webhook có chữ ký HMAC; script đóng vai cổng; chuyển đơn sang `PAID` trong một transaction.
+  - [ ] 4d. Test webhook lặp, sai chữ ký, sai số tiền, đơn đã huỷ.
+  - [ ] 4e. Job huỷ đơn quá hạn chưa trả và **hoàn kho** (khoá theo `variant_id`).
+  - [ ] 4f. (Sau) frontend; sandbox thật; đối soát.
+- [ ] **5. Admin** ⬜: `POST/PUT/DELETE` sản phẩm (`protect` + `restrictTo('ADMIN')`, soft delete qua `is_active`, tạo product kèm variants trong transaction, lỗi UNIQUE → 409), nhập hàng, route ban / thu hồi session (Task 3, dùng `sessionService.revokeAllByUser`, chốt số phận `/logout-all`), xem đơn hàng.
+- [ ] **6. Error shape nhất quán** cho mọi endpoint (làm lúc nào cũng được, rõ giá trị hơn khi đã có nhiều endpoint).
 
 ---
 

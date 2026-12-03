@@ -49,7 +49,7 @@ Vite proxies `/api/*` to the backend, so the browser talks to a single origin an
 | `GET /api/cart` | signed in | Own cart with current prices |
 | `POST /api/cart/items` | signed in | Add a variant (quantities accumulate) |
 | `PATCH` / `DELETE /api/cart/items/:id` | signed in, owner | Set the quantity / remove an item |
-| `POST /api/orders` | signed in | Check out selected cart items (`cart_item_ids`, `shipping_address`); all or nothing, 409 if sold out |
+| `POST /api/orders` | signed in | Check out selected cart items (`cart_item_ids`, `shipping_address`); all or nothing, 409 if sold out; optional `Idempotency-Key` header makes retries return the same order |
 
 Product pictures are SVG placeholders in `frontend/public/images/products/`.
 
@@ -64,6 +64,7 @@ Product pictures are SVG placeholders in `frontend/public/images/products/`.
 | `npm run job:cleanup` | Delete dead sessions once and exit (not scheduled automatically; register a scheduler when deploying) |
 | `npm run test:oversell` | 20 concurrent buyers, 5 in stock: exactly 5 orders must succeed (needs `npm run dev`) |
 | `npm run test:deadlock` | Concurrent two-item orders added in opposite order: no deadlock allowed (needs `npm run dev`) |
+| `npm run test:double` | The same checkout sent 10 times creates one order (needs `npm run dev`) |
 | `docker compose down -v` | Stop containers **and delete all data** (Postgres + Redis volumes) |
 
 RedisInsight is available at http://localhost:5540 (connect to host `redis`, port `6379` from inside the compose network).
