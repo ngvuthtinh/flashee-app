@@ -157,13 +157,13 @@ Table product_variants {
 Table orders {
   id uuid [primary key]
   user_id uuid [not null, ref: > users.id]
-  order_code varchar [unique]
-  status varchar [not null, default: 'PENDING']
-  payment_status varchar [not null, default: 'UNPAID']
+  order_code varchar [unique, not null]
+  status varchar [not null, default: 'PENDING'] // CHECK IN ('PENDING', 'PAID', 'CANCELLED')
+  payment_status varchar [not null, default: 'UNPAID'] // CHECK IN ('UNPAID', 'PAID')
   subtotal_amount decimal(12,2) [not null]
   shipping_fee decimal(12,2) [not null, default: 0]
   discount_amount decimal(12,2) [not null, default: 0]
-  total_amount decimal(12,2) [not null]
+  total_amount decimal(12,2) [not null] // CHECK: amounts >= 0 and total = subtotal + shipping_fee - discount
   shipping_address text [not null]
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
@@ -198,13 +198,14 @@ Table order_items {
   id uuid [primary key]
   order_id uuid [not null, ref: > orders.id]
   product_variant_id uuid [not null, ref: > product_variants.id]
-  quantity int [not null]
-  unit_price decimal(12,2) [not null]
-  subtotal decimal(12,2) [not null]
+  quantity int [not null] // CHECK (quantity > 0)
+  unit_price decimal(12,2) [not null] // price snapshot at order time, CHECK >= 0
+  subtotal decimal(12,2) [not null] // CHECK (subtotal = unit_price * quantity)
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
 
   indexes {
+    (order_id, product_variant_id) [unique] // One line per variant in an order
     order_id // FK index to load order details
     product_variant_id // FK index to compute which items sell best
   }

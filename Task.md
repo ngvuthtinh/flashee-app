@@ -34,7 +34,7 @@ Nguyên tắc: làm CRUD trước, **gắn authorization vào từng endpoint ng
 
 Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)? / chỉ chủ sở hữu (kiểm tra ownership ở service, chống IDOR)? / chỉ admin (`protect` + `restrictTo('ADMIN')`)? Mặc định từ chối, route công khai phải chọn có chủ đích.
 
-**Thứ tự theo hành trình khách hàng (xem → giỏ → mua), admin làm sau** vì admin chưa có người dùng và seed đã đủ dữ liệu để thử (có sẵn hàng giới hạn tồn kho 5 và 3 cho race condition). **Đang ở bước 2** (còn kiểm tra IDOR), kế tiếp là bước 3.
+**Thứ tự theo hành trình khách hàng (xem → giỏ → mua), admin làm sau** vì admin chưa có người dùng và seed đã đủ dữ liệu để thử (có sẵn hàng giới hạn tồn kho 5 và 3 cho race condition). **Đang ở bước 3** (xong 3a đến 3e; kế tiếp là 3f).
 
 - [x] **1. Khép lại phần xem sản phẩm** (Task 5) ✅ (còn mục tuỳ chọn)
   - [x] Schema có ràng buộc + `is_active`; seed `004_products.sql` (13 sản phẩm, 33 variant, gồm sản phẩm ẩn và hàng giới hạn).
@@ -43,12 +43,27 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
   - [x] So sánh offset với keyset bằng `EXPLAIN ANALYZE` (300.000 sản phẩm giả trong transaction rồi `ROLLBACK`): `OFFSET 0` 0,13 ms; `OFFSET 250000` 182,7 ms (xử lý 250.020 nhóm rồi bỏ 250.000); keyset ở cùng vị trí 0,18 ms (`Index Cond: id > ...`).
   - [x] **Ảnh sản phẩm theo màu** (ảnh hiện là SVG placeholder): thêm `product_images.color` (NULL = không theo màu), mỗi product một thumbnail (partial unique index), seed `005_product_images.sql`, API danh sách / chi tiết / giỏ trả ảnh, frontend hiển thị và đổi ảnh theo màu.
   - [ ] (Tuỳ chọn, không chặn giỏ hàng) category / lọc / tìm kiếm, sắp xếp theo giá (cursor `(price, id)` có tie-breaker).
-- [ ] **2. Giỏ hàng** (Task 6) 🟡
+- [x] **2. Giỏ hàng** ✅ (cache Redis để sau)
   - [x] Migration `cart_items_quantity_check`; `GET /api/cart`, `POST /api/cart/items` (upsert, kiểm tra variant còn bán, giá lấy từ DB), `PATCH` / `DELETE /api/cart/items/:id`; tất cả `protect`, chủ sở hữu kiểm tra trong SQL.
   - [x] Frontend trang giỏ hàng.
-  - [ ] Kiểm tra **IDOR** bằng hai tài khoản (B `PATCH` / `DELETE` món của A phải ra 404, giỏ A không đổi).
+  - [x] Kiểm tra **IDOR** bằng hai tài khoản: B (chưa có giỏ và đã có giỏ) `PATCH` / `DELETE` món của A đều 404, giỏ A không đổi; không token 401; chủ giỏ sửa/xoá được (13/13 đạt).
   - [ ] Cache Redis cho giỏ (để sau, Task 6); cập nhật `carts.updated_at` khi giỏ đổi (nếu cần).
-- [ ] **3. Đơn hàng + checkout** (Task 8) ⬜: transaction, locking, race condition, isolation level (Stage 2, lõi flash sale).
+  - [ ] Sửa `subtotal` của `GET /api/cart`: đang cộng cả món hết hàng (`FILTER` mới loại hàng ngừng bán, thiếu `v.stock_quantity > 0`).
+  - [ ] Chặn số lượng vượt 99 khi thêm nhiều lần (`upsertItem` cộng dồn, validation chỉ kiểm từng request); quyết định có cho thêm variant đã hết hàng không.
+- [ ] **3. Đơn hàng + checkout** 🟡: transaction, locking, race condition, idempotency, isolation level (Stage 2, lõi flash sale).
+  - [x] 3a. Thiết kế API và schema đơn hàng: `POST /api/orders` (`protect`, body `cart_item_ids` + `shipping_address`); migration `add-order-constraints` (`order_code` NOT NULL, CHECK trạng thái và số tiền, mỗi variant một dòng trong đơn). Cột cho `Idempotency-Key` sẽ thêm ở 3f. Quy tắc: đơn tạo ở trạng thái `PENDING`, **gọi cổng thanh toán sau khi commit**, không nằm trong transaction (chưa có thanh toán).
+  - [x] 3b. Checkout bản ngây thơ trong một transaction (đọc kho, tính ở app, ghi giá trị). Khách **chọn món trong giỏ** để thanh toán, món không chọn ở lại giỏ; frontend: checkbox ở giỏ, trang `/checkout` xem lại hoá đơn và nhập địa chỉ rồi mới "Place order".
+    - [x] Đã đặt được đơn thật (`PENDING`, tổng đơn khớp tổng `order_items`).
+    - [x] Test tuần tự (16/16 đạt): kho giảm đúng số lượng; món không chọn vẫn ở giỏ; đặt quá tồn kho ra 409 và **không** tạo đơn nào (rollback); món của user khác ra 404.
+    - [ ] Ghi nhớ để xử lý sau: hai tab đặt cùng lúc có thể tạo hai đơn (3f); lỗi "Not enough stock" chưa nói món nào; giá đổi giữa lúc xem hoá đơn và lúc đặt thì server dùng giá mới mà không báo (có thể gửi kèm tổng đã thấy, lệch thì 409).
+  - [x] 3c. Script `npm run test:oversell` (`backend/src/scripts/oversell.ts`): 20 khách, kho 5. Bản ngây thơ **fail** đúng như dự đoán: 3 lần chạy bán được 18, 20, 20 đơn; kho cuối 0, 2, 2 (lost update; `CHECK (stock >= 0)` không cứu được).
+  - [x] 3d. So sánh ba cách, **có số đo** (thời gian, throughput): đọc rồi ghi; atomic conditional update (`... WHERE stock_quantity >= $q`, kiểm `rowCount`); `SELECT ... FOR UPDATE`. Ghi rõ chi phí: cả hai cách đúng đều serialize trên một dòng nóng, throughput của một SKU bị giới hạn bởi thời gian giữ transaction.
+    - [x] Đọc rồi ghi (3c): bán 18, 20, 20 đơn cho 5 món; 98 đến 170 ms.
+    - [x] Atomic conditional update (`decrementStock`, đang dùng): 3 lần đều đúng 5 đơn / 15 lỗi 409, kho 0; 50 đến 76 ms (20 request). Test tuần tự vẫn đạt.
+    - [x] `SELECT ... FOR UPDATE OF v` + tính ở app: đúng ở mọi vòng nhưng chậm hơn. Bench 2 lượt, mỗi tình huống 10 vòng (thời gian cả đợt, trung bình 2 lượt; atomic → for update): 20 request/kho 5: 53 → 79 ms; 100/kho 5: 135 → 225 ms; 20/kho 20: 103 → 110 ms; 100/kho 100: 444 → 521 ms (khoảng 225 → 190 đơn/giây). Chênh lớn nhất khi phần lớn bị hết hàng: `FOR UPDATE` bắt cả request bị từ chối xếp hàng chờ khoá. **Giữ `decrementStock`.** (Đo trên máy local, app và DB cùng máy.)
+  - [x] 3e. Đơn nhiều variant: `npm run test:deadlock` (20 khách mua 2 món, nửa bỏ vào giỏ theo thứ tự ngược). Trước khi sửa: 12 đến 17 đơn lỗi 500, Postgres đếm 12 đến 17 deadlock, 4 đến 8 giây. Sau khi khoá theo `product_variant_id`: 20/20 đơn, 0 deadlock, 115 đến 140 ms. **Quy ước:** chỗ nào khoá nhiều variant (huỷ đơn, nhập hàng) cũng phải theo thứ tự `variant_id`.
+  - [ ] 3f. Header `Idempotency-Key`: UNIQUE `(user_id, key)`, lưu cùng transaction với đơn, gửi lại trả **đơn cũ**, cùng key khác nội dung → 422; test bằng cách bắn cùng một key đồng thời.
+  - [ ] 3g. Isolation levels (`READ COMMITTED` / `REPEATABLE READ` / `SERIALIZABLE`).
 - [ ] **4. Admin** ⬜: `POST/PUT/DELETE` sản phẩm (`protect` + `restrictTo('ADMIN')`, soft delete qua `is_active`, tạo product kèm variants trong transaction, lỗi UNIQUE → 409), nhập hàng, route ban / thu hồi session (Task 3, dùng `sessionService.revokeAllByUser`, chốt số phận `/logout-all`), xem đơn hàng.
 - [ ] **5. Error shape nhất quán** cho mọi endpoint (làm lúc nào cũng được, rõ giá trị hơn khi đã có nhiều endpoint).
 
@@ -355,3 +370,4 @@ Thiết kế: JWT chứa `sid`; session là một dòng trong Postgres (nguồn 
 **Còn lại:**
 - [ ] Tạo bảng `campaigns` (Chiến dịch marketing: ngày bắt đầu, ngày kết thúc, ngân sách).
 - [ ] Tạo bảng `promotions` / `vouchers` liên kết trực thuộc `campaign_id` để quản lý mã giảm giá theo từng đợt khuyến mãi.
+- [ ] Áp mã ở trang `/checkout`: **server tính tiền, client chỉ gửi mã**; endpoint xem trước (ví dụ `POST /api/orders/preview`, không ghi DB) trả `subtotal` / `shipping_fee` / `discount` / `total`; checkout kiểm tra lại mã trong transaction (số lượt dùng cũng bị race như tồn kho). `orders.discount_amount` đã có sẵn.

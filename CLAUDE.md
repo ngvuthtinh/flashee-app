@@ -27,10 +27,10 @@ Staged roughly foundation → the hard concurrency core → scaling it for real 
 - ⬜ Indexing & query performance (`EXPLAIN ANALYZE`, N+1 queries) — started during the pagination work; index review still open (Task 7)
 
 **Stage 2 — Data integrity & concurrency (the core of "flash sale")**
-- ⬜ Transactions & ACID (Atomicity, Consistency, Isolation, Durability — grounded in real Postgres behavior, not just definitions)
-- ⬜ Optimistic vs. pessimistic concurrency control (the umbrella concept — locking mechanisms below are one way to implement pessimistic control)
-- ⬜ Locking mechanisms (row locks, `SELECT ... FOR UPDATE`, advisory locks)
-- ⬜ Race conditions & deadlocks (how they actually manifest in this app's flash-sale checkout, how to reproduce and fix them)
+- ⬜ Transactions & ACID (Atomicity, Consistency, Isolation, Durability — grounded in real Postgres behavior, not just definitions) — checkout already relies on atomicity/rollback; isolation still open
+- ⬜ Optimistic vs. pessimistic concurrency control (the umbrella concept — locking mechanisms below are one way to implement pessimistic control) — compared atomic conditional update vs. `FOR UPDATE`; version-column optimistic control not tried yet
+- ✅ Locking mechanisms (row locks, `SELECT ... FOR UPDATE`, advisory locks)
+- ✅ Race conditions & deadlocks (how they actually manifest in this app's flash-sale checkout, how to reproduce and fix them) — oversell and deadlock reproduced by script, then fixed
 - ⬜ Isolation levels (READ COMMITTED vs. REPEATABLE READ vs. SERIALIZABLE, and what Postgres actually defaults to)
 
 **Stage 3 — Making the checkout survive real traffic**
@@ -54,7 +54,8 @@ When implementing a feature that touches one of these concepts, treat it as a te
 - **Backend**: Node.js + Express + TypeScript + PostgreSQL (`pg`, raw SQL — no ORM). Layered as Route → Controller → Service → Repository.
 - **Migrations**: `node-pg-migrate`, run via `npm run db:migrate` (backend). Migration files live in `backend/src/database/migrations/`. `dir` in `migrate.ts` is resolved via `__dirname`, not cwd.
 - **Frontend**: React 19 + Vite + TypeScript, `react-router` (history URLs), Tailwind. Storefront pages: product list, product detail, cart, account. Still secondary — minimal learning investment expected here.
-- **Catalog & cart**: public `/api/product` (list, detail; never exposes `sku` or exact stock), authenticated `/api/cart` (ownership enforced in SQL via `req.user.userId`). Product images are per color (`product_images.color`), currently SVG placeholders in `frontend/public/images/products/`. Next: orders/checkout.
+- **Catalog & cart**: public `/api/product` (list, detail; never exposes `sku` or exact stock), authenticated `/api/cart` (ownership enforced in SQL via `req.user.userId`). Product images are per color (`product_images.color`), currently SVG placeholders in `frontend/public/images/products/`.
+- **Checkout**: `POST /api/orders` creates an order from selected cart items in one transaction. Stock is taken with a conditional `UPDATE ... WHERE stock_quantity >= $q`; **any code that locks several variants must do it in `product_variant_id` order** (deadlock otherwise). `npm run test:oversell` / `test:deadlock` check both. No payment yet (orders stay `PENDING`). Next: `Idempotency-Key` (a double-submit can still create two orders), then isolation levels.
 - **Local DB**: PostgreSQL 18 runs in Docker via `backend/docker-compose.yml` (volume `postgres-data`, host port `${DB_PORT}` = `5433`; `POSTGRES_USER/PASSWORD/DB` come from `backend/.env` and only apply when the volume is first created). The old native Windows service (`postgresql-x64-18`, port 5432) is no longer used and can be set to Manual. After a fresh `docker compose up -d`, run `npm run db:migrate` then `npm run db:seed`. `psql` is not on PATH; use `docker compose exec postgres psql ...` or DBeaver.
 - **Redis**: runs in Docker via `backend/docker-compose.yml` (`docker compose up -d` from `backend`; Docker Desktop must be running). Client is `redis` (node-redis) in `backend/src/config/redis.ts`, connected before `app.listen`, with `disableOfflineQueue: true`. Used for the session cache (`session:<sid>` → `userId`, TTL 300s); Postgres stays the source of truth.
 - **Cleanup job**: `backend/src/jobs/cleanup.ts` (`npm run job:cleanup`) is a run-once script, separate from the API process (the API no longer cleans up by itself). It takes a Postgres advisory lock (`pg_try_advisory_lock`) so overlapping runs skip, deletes dead sessions (expired, or revoked more than `CLEANUP_REVOKED_RETENTION_DAYS` = 7 days ago), closes the pool and exits with code 1 on failure. **No schedule is enabled yet**: run it by hand, or register a scheduler when deploying (dev: Windows Task Scheduler; production: cron / Kubernetes CronJob / platform scheduler / `pg_cron`). Docker does not schedule anything by itself.
