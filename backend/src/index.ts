@@ -5,6 +5,7 @@ import './config/db';
 import { errorHandler } from './middleware/errorHandler';
 import authRoutes from './routes/auth';
 import productRoutes from './routes/product'
+import webhookRoutes from './routes/webhook'
 import cartRoutes from './routes/cart'
 import orderRoutes from './routes/order'
 import { googleConfig } from './config/google';
@@ -14,7 +15,8 @@ const app = express();
 const PORT = process.env['PORT'] ?? 3000;
 
 app.use(cors({ origin: googleConfig.frontendUrl, credentials: true }));
-
+// Webhook
+app.use('/api/webhooks', webhookRoutes);
 // Middleware parse JSON body
 app.use(express.json());
 //Midleware parse Cookie
@@ -28,6 +30,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/product', productRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
+
 app.use(errorHandler);
 
 async function start() {

@@ -1,13 +1,17 @@
+export type OrderStatus = 'PENDING' | 'PAID' | 'CANCELLED';
+export type PaymentStatus = 'UNPAID' | 'PAID' | 'REFUNDED';
+export type PaymentState = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
+
 export interface Order {
     id: string;
     user_id: string;
     order_code?: string;
     status: string;
     payment_status: string;
-    subtotal_amount: number;
-    shipping_fee: number;
-    discount_amount: number;
-    total_amount: number;
+    subtotal_amount: string;
+    shipping_fee: string;
+    discount_amount: string;
+    total_amount: string;
     shipping_address: string;
     created_at?: Date;
     updated_at?: Date;
@@ -18,8 +22,8 @@ export interface OrderItem {
     order_id: string;
     product_variant_id: string;
     quantity: number;
-    unit_price: number;
-    subtotal: number;
+    unit_price: string;
+    subtotal: string;
 }
 
 export interface Payment {
@@ -27,7 +31,7 @@ export interface Payment {
     order_id: string;
     payment_method: string;
     amount: number;
-    status: string;
+    status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
     transaction_id?: string;
     created_at: Date;
 }
@@ -50,4 +54,33 @@ export interface CheckoutLine {
     unit_price: string;
     stock_quantity: number;
     available: boolean;
+}
+
+
+export type OrderSummary = Pick<Order,
+    'id' | 'order_code' | 'status' | 'payment_status' | 'total_amount' | 'shipping_address' | 'created_at'>;
+
+export type OrderLine = Pick<OrderItem, 'product_variant_id' | 'quantity'>;
+
+export interface NewOrder {
+    userId: string;
+    orderCode: string;
+    address: string;
+    idempotencyKey: string | null;
+    requestHash: string | null;
+}
+
+export interface NewOrderItem {
+    orderId: string;
+    variantId: string;
+    quantity: number;
+    unitPrice: string;
+}
+
+export interface GatewayEvent {
+    paymentId: string;
+    code: string;
+    amount: string;
+    status: 'SUCCEEDED' | 'FAILED';
+    raw: string;
 }

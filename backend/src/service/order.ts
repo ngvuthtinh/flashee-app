@@ -31,7 +31,8 @@ export const orderService = {
                 for (const line of lines) {
                     const reserved = await productRepository.decrementStock(line.product_variant_id, line.quantity, client);
                     if (!reserved) throw AppError.conflict('Not enough stock');
-                    await orderRepository.addItem(orderId, line.product_variant_id, line.quantity, line.unit_price, client);
+                    await orderRepository.addItem(
+                        { orderId, variantId: line.product_variant_id, quantity: line.quantity, unitPrice: line.unit_price }, client);
                 }
 
                 const order = await orderRepository.updateTotals(orderId, client);
