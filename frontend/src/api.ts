@@ -94,9 +94,17 @@ export interface Order {
   id: string
   order_code: string
   status: 'PENDING' | 'PAID' | 'CANCELLED'
-  payment_status: 'UNPAID' | 'PAID'
+  payment_status: 'UNPAID' | 'PAID' | 'REFUNDED'
   total_amount: string
   shipping_address: string
+}
+
+// The pending payment of an order. Only the gateway's signed webhook can move it on, never the browser.
+export interface Payment {
+  id: string
+  order_id: string
+  amount: string
+  status: 'PENDING'
 }
 
 interface Envelope<T> {
@@ -276,6 +284,12 @@ export const api = {
       { 'Idempotency-Key': idempotencyKey },
     )
     return result.body.data.order
+  },
+
+  // The server takes the amount from the order. Calling again returns the same pending payment.
+  async startPayment(orderId: string) {
+    const result = await authed<{ payment: Payment }>('POST', `/api/orders/${encodeURIComponent(orderId)}/payments`)
+    return result.body.data.payment
   },
 
   // Full-page navigation (not fetch): the browser must follow the redirect chain through Google.
