@@ -1,6 +1,6 @@
 # Chi tiết từng Task (Notion Page Content)
 
-Cập nhật lần cuối: 2026-12-03.
+Cập nhật lần cuối: 2026-12-07.
 
 **Ký hiệu:** ✅ xong hết · 🟡 đang làm hoặc còn việc · ⬜ chưa bắt đầu. Trong mỗi task, mục **Còn lại** (việc chưa xong) luôn nằm trên mục **Đã xong**.
 
@@ -22,7 +22,7 @@ Cập nhật lần cuối: 2026-12-03.
 | 5 | Refactor Product - Variant & SKU Logic | 3. Catalog | 🟡 | API admin (làm sau giỏ hàng và checkout) |
 | 6 | Cart Caching Layer | 4. Cart | ⬜ | Toàn bộ |
 | 7 | Review & Optimize Indexes | 4. Cart | ⬜ | Toàn bộ |
-| 8 | Create Transactions Table | 5. Orders | ⬜ | Toàn bộ |
+| 8 | Create Transactions Table | 5. Orders | ✅ | |
 | 9 | Multi-level Reviews | 5. Orders | ⬜ | Toàn bộ |
 | 10 | Campaign & Promotion Module | 5. Orders | ⬜ | Toàn bộ |
 
@@ -34,7 +34,7 @@ Nguyên tắc: làm CRUD trước, **gắn authorization vào từng endpoint ng
 
 Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)? / chỉ chủ sở hữu (kiểm tra ownership ở service, chống IDOR)? / chỉ admin (`protect` + `restrictTo('ADMIN')`)? Mặc định từ chối, route công khai phải chọn có chủ đích.
 
-**Thứ tự theo hành trình khách hàng (xem → giỏ → mua), admin làm sau** vì admin chưa có người dùng và seed đã đủ dữ liệu để thử (có sẵn hàng giới hạn tồn kho 5 và 3 cho race condition). **Đang ở bước 4** (thanh toán; bước 3 còn 3g, làm sau).
+**Thứ tự theo hành trình khách hàng (xem → giỏ → mua), admin làm sau** vì admin chưa có người dùng và seed đã đủ dữ liệu để thử (có sẵn hàng giới hạn tồn kho 5 và 3 cho race condition). **Đang ở bước 5** (5a: xem đơn hàng; bước 3 còn 3g, làm sau).
 
 - [x] **1. Khép lại phần xem sản phẩm** (Task 5) ✅ (còn mục tuỳ chọn)
   - [x] Schema có ràng buộc + `is_active`; seed `004_products.sql` (13 sản phẩm, 33 variant, gồm sản phẩm ẩn và hàng giới hạn).
@@ -67,15 +67,43 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
     - [x] Frontend có vòng xoay và khoá nút ở các thao tác đang chờ server (chỉ là trải nghiệm, server vẫn là lớp bảo vệ thật).
     - [ ] Chưa làm: key không bao giờ hết hạn (hệ thống thật thường giữ khoảng 24 giờ).
   - [ ] 3g. Isolation levels (`READ COMMITTED` / `REPEATABLE READ` / `SERIALIZABLE`). *Để sau, không chặn thanh toán.*
-- [ ] **4. Thanh toán (cổng giả)** ⬜: ACID trong DB; giữa hai hệ thống dùng retry, idempotency, đối soát. Không cần admin trước.
-  - [ ] 4a. Migration ràng buộc cho `payments` (trạng thái, một `PENDING` và một `SUCCEEDED` mỗi đơn, `transaction_id` UNIQUE).
-  - [ ] 4b. `POST /api/orders/:id/payments` (chủ đơn; số tiền lấy từ DB; gọi lại trả cùng một thanh toán đang chờ).
-  - [ ] 4c. Webhook có chữ ký HMAC; script đóng vai cổng; chuyển đơn sang `PAID` trong một transaction.
-  - [ ] 4d. Test webhook lặp, sai chữ ký, sai số tiền, đơn đã huỷ.
-  - [ ] 4e. Job huỷ đơn quá hạn chưa trả và **hoàn kho** (khoá theo `variant_id`).
-  - [ ] 4f. (Sau) frontend; sandbox thật; đối soát.
-- [ ] **5. Admin** ⬜: `POST/PUT/DELETE` sản phẩm (`protect` + `restrictTo('ADMIN')`, soft delete qua `is_active`, tạo product kèm variants trong transaction, lỗi UNIQUE → 409), nhập hàng, route ban / thu hồi session (Task 3, dùng `sessionService.revokeAllByUser`, chốt số phận `/logout-all`), xem đơn hàng.
-- [ ] **6. Error shape nhất quán** cho mọi endpoint (làm lúc nào cũng được, rõ giá trị hơn khi đã có nhiều endpoint).
+**Phạm vi đã chốt: giữ một thương hiệu** (không làm nhiều shop như Shopify). "Người bán" là `ADMIN`; chuyện nhiều shop chỉ viết trong tài liệu thiết kế (bước 7).
+
+- [x] **4. Thanh toán (cổng giả)** ✅ (còn 4f): ACID trong DB; giữa hai hệ thống dùng retry, idempotency, đối soát. Không cần admin trước.
+  - [x] 4.0. **State machine** của order và payment: liệt kê trạng thái, chuyển được từ đâu sang đâu, ai chuyển (kể cả huỷ, hết hạn, hoàn tiền). Làm **trước** webhook; thêm trạng thái còn thiếu bằng migration, mỗi lần chuyển là `UPDATE ... WHERE status = <trạng thái cũ>`. (Migration `add-payment-constraints`: thêm `REFUNDED`, `CHECK` tổ hợp `status` / `payment_status`.)
+  - [x] 4a. Migration ràng buộc cho `payments` (trạng thái, một `PENDING` và một `SUCCEEDED` mỗi đơn, `transaction_id` UNIQUE). Thêm bảng log `payment_transactions` (chỉ thêm dòng, UNIQUE `(gateway_name, transaction_code)`), dùng ở 4c.
+  - [x] 4b. `POST /api/orders/:id/payments` (chủ đơn; số tiền lấy từ DB; gọi lại trả cùng một thanh toán đang chờ). Đã test 12/12: 10 request đồng thời ra một thanh toán, đơn người khác 404, đơn đã huỷ 409.
+  - [x] 4c. Webhook có chữ ký HMAC; script đóng vai cổng; chuyển đơn sang `PAID` trong một transaction. `POST /api/webhooks/payment` (đứng trước `express.json()`), log vào `payment_transactions`. *Script đóng vai cổng (`scripts/gateway.ts`) chưa tạo.*
+  - [x] 4d. Test webhook gọi nhiều lần (tuần tự và đồng thời), sai chữ ký, sai số tiền, đơn đã huỷ. Đạt 19/19: sai/thiếu chữ ký 401; sai số tiền bỏ qua nhưng vẫn log; lặp trả `duplicate`; đơn đã huỷ thành `CANCELLED`/`PAID`; 10 webhook đồng thời chỉ một cái có hiệu lực, không deadlock.
+  - [x] 4e. Job huỷ đơn quá hạn chưa trả và **hoàn kho** (khoá theo `variant_id`). `npm run job:expire-orders` (hạn `ORDER_PAYMENT_TIMEOUT_MINUTES` = 15, advisory lock 727002). Đã test cả hai thứ tự đua với webhook. **Chưa bật lịch** (giống job cleanup).
+  - [ ] 4f. (Sau) sandbox thật; đối soát; cảnh báo khi có tiền cần hoàn. Frontend đã có nút **Pay now** (chưa tự biết khi trả xong, cần 5a).
+- [ ] **5. Đơn hàng sau khi đặt** ⬜
+  - [ ] `GET /api/orders` (đơn của mình, cursor pagination) và `GET /api/orders/:id` (chủ đơn, IDOR); trang lịch sử đơn.
+  - [ ] Khách / admin huỷ đơn: hoàn kho, đúng state machine.
+  - [ ] Hoàn tiền cho đơn đã trả rồi bị huỷ (gọi cổng giả, idempotent).
+- [ ] **6. Admin (người bán)** ⬜: tất cả `protect` + `restrictTo('ADMIN')`.
+  - [ ] `POST/PUT/DELETE` sản phẩm (soft delete qua `is_active`, tạo product kèm variants trong transaction, lỗi UNIQUE → 409).
+  - [ ] Quản lý tồn kho: nhập thêm hàng (cộng dồn `stock + n`, không ghi đè), xem kho.
+  - [ ] Xem và cập nhật đơn hàng (giao hàng, huỷ).
+  - [ ] Báo cáo doanh thu cơ bản (theo ngày, theo sản phẩm; chỉ tính đơn đã trả, trừ hoàn tiền); xem `EXPLAIN ANALYZE`.
+  - [ ] Route ban / thu hồi session (Task 3, dùng `sessionService.revokeAllByUser`, chốt số phận `/logout-all`).
+- [ ] **7. Tài liệu thiết kế** ⬜
+  - [ ] Kiến trúc hệ thống và database schema (`dbdiagram.md` đã có).
+  - [ ] State machine, cách xử lý tồn kho khi mua đồng thời (có số đo ở 3c, 3d, 3e), webhook gọi nhiều lần.
+  - [ ] Vấn đề scale khi nhiều shop và nhiều đơn (thiết kế `shop_id`, cách ly dữ liệu, dòng nóng, connection pool, queue, cache).
+  - [ ] Logging và audit log (ai đổi gì, lúc nào).
+  - [ ] Danh sách các case lỗi và cách xử lý.
+  - [ ] ADR cho các quyết định auth (Task 12).
+- [ ] **8. Error shape nhất quán** cho mọi endpoint (làm lúc nào cũng được, rõ giá trị hơn khi đã có nhiều endpoint).
+
+**Có thể làm thêm (không chặn các bước trên):**
+- [ ] 3g isolation levels; `Idempotency-Key` hết hạn.
+- [ ] Hai lỗi giỏ hàng ở bước 2 (`subtotal` cộng món hết hàng; số lượng vượt 99).
+- [ ] Rate limiting cho login và checkout; cache sản phẩm / giỏ bằng Redis; queue cho việc chạy nền (Stage 3).
+- [ ] Test tự động (unit, integration), health / readiness check, structured logging (Stage 4).
+- [ ] Cookie-based session để so với session-in-JWT.
+- [ ] Nợ hạ tầng: laptop, lịch chạy cleanup, test xoay refresh token (Task 13, 14, 15).
+- [ ] Category / lọc / tìm kiếm / sắp xếp theo giá; review index (Task 7); review sản phẩm, khuyến mãi (Task 9, 10).
 
 ---
 
@@ -357,13 +385,13 @@ Thiết kế: JWT chứa `sid`; session là một dòng trong Postgres (nguồn 
 
 ## EPIC 5: ORDERS, PAYMENTS & MARKETING
 
-### 8. Create Transactions Table · ⬜
+### 8. Create Transactions Table · ✅
 
 **Mục tiêu:** Lưu vết đối soát tài chính chi tiết với các cổng thanh toán.
 
-**Còn lại:**
-- [ ] Tạo bảng `transactions`: Chứa `id`, `payment_id`, `transaction_code`, `gateway_name`, `amount`, `status`, `raw_response`, `created_at`.
-- [ ] Lưu toàn bộ payload callback/webhook từ cổng thanh toán vào `raw_response` để phục vụ đối soát khi có tranh chấp.
+**Đã xong** (tên bảng là `payment_transactions`, tránh lẫn với database transaction):
+- [x] Tạo bảng `transactions`: Chứa `id`, `payment_id`, `transaction_code`, `gateway_name`, `amount`, `status`, `raw_response`, `created_at`.
+- [x] Lưu toàn bộ payload callback/webhook từ cổng thanh toán vào `raw_response` để phục vụ đối soát khi có tranh chấp.
 
 ### 9. Multi-level Reviews (Sub-comments) · ⬜
 

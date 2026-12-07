@@ -159,7 +159,7 @@ Table orders {
   user_id uuid [not null, ref: > users.id]
   order_code varchar [unique, not null]
   status varchar [not null, default: 'PENDING'] // CHECK IN ('PENDING', 'PAID', 'CANCELLED')
-  payment_status varchar [not null, default: 'UNPAID'] // CHECK IN ('UNPAID', 'PAID')
+  payment_status varchar [not null, default: 'UNPAID'] // CHECK IN ('UNPAID', 'PAID', 'REFUNDED'); CHECK: PENDING needs UNPAID, PAID needs PAID, CANCELLED any
   subtotal_amount decimal(12,2) [not null]
   shipping_fee decimal(12,2) [not null, default: 0]
   discount_amount decimal(12,2) [not null, default: 0]
@@ -218,14 +218,31 @@ Table payments {
   id uuid [primary key]
   order_id uuid [not null, ref: > orders.id]
   payment_method varchar [not null]
-  amount decimal(12,2) [not null]
-  status varchar [not null, default: 'PENDING']
-  transaction_id varchar
+  amount decimal(12,2) [not null] // CHECK (amount > 0)
+  status varchar [not null, default: 'PENDING'] // CHECK IN ('PENDING', 'SUCCEEDED', 'FAILED', 'REFUNDED')
+  transaction_id varchar [unique]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [default: `now()`]
 
   indexes {
     order_id // Fetch payment info when viewing an order's details
+    // Partial unique indexes: at most one PENDING and one SUCCEEDED payment per order
+  }
+}
+
+Table payment_transactions {
+  id uuid [primary key]
+  payment_id uuid [not null, ref: > payments.id]
+  gateway_name varchar [not null]
+  transaction_code varchar [not null]
+  amount decimal(12,2) [not null] // what the gateway reported, even if wrong
+  status varchar [not null]
+  raw_response jsonb [not null] // the webhook body as received
+  created_at timestamp [not null, default: `now()`] // append-only: never updated
+
+  indexes {
+    (gateway_name, transaction_code) [unique] // A repeated webhook is recognised here
+    payment_id
   }
 }
 

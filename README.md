@@ -50,6 +50,8 @@ Vite proxies `/api/*` to the backend, so the browser talks to a single origin an
 | `POST /api/cart/items` | signed in | Add a variant (quantities accumulate) |
 | `PATCH` / `DELETE /api/cart/items/:id` | signed in, owner | Set the quantity / remove an item |
 | `POST /api/orders` | signed in | Check out selected cart items (`cart_item_ids`, `shipping_address`); all or nothing, 409 if sold out; optional `Idempotency-Key` header makes retries return the same order |
+| `POST /api/orders/:id/payments` | signed in, owner | Start (or return) the pending payment of an order; amount comes from the order |
+| `POST /api/webhooks/payment` | HMAC signature (`X-Signature`) | Gateway reports the result; repeats are ignored |
 
 Product pictures are SVG placeholders in `frontend/public/images/products/`.
 
@@ -65,6 +67,8 @@ Product pictures are SVG placeholders in `frontend/public/images/products/`.
 | `npm run test:oversell` | 20 concurrent buyers, 5 in stock: exactly 5 orders must succeed (needs `npm run dev`) |
 | `npm run test:deadlock` | Concurrent two-item orders added in opposite order: no deadlock allowed (needs `npm run dev`) |
 | `npm run test:double` | The same checkout sent 10 times creates one order (needs `npm run dev`) |
+| `npm run job:expire-orders` | Cancel unpaid orders older than `ORDER_PAYMENT_TIMEOUT_MINUTES` and return their stock (not scheduled automatically) |
+| `npm run gateway -- [paymentId] [SUCCEEDED|FAILED]` | Play the mock payment gateway; without arguments lists pending payments |
 | `docker compose down -v` | Stop containers **and delete all data** (Postgres + Redis volumes) |
 
 RedisInsight is available at http://localhost:5540 (connect to host `redis`, port `6379` from inside the compose network).
