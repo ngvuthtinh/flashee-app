@@ -15,7 +15,9 @@
     "job:cleanup": "tsx src/jobs/cleanup.ts",
     "test:oversell": "tsx src/scripts/oversell.ts",
     "test:deadlock": "tsx src/scripts/deadlock.ts",
-    "test:double": "tsx src/scripts/double-submit.ts"
+    "test:double": "tsx src/scripts/double-submit.ts",
+    "job:expire-orders": "tsx src/jobs/expireOrders.ts",
+    "gateway": "tsx src/scripts/gateway.ts"
   },
   "repository": {
     "type": "git",

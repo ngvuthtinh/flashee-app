@@ -53,4 +53,9 @@ export const productRepository = {
         );
         return result.rowCount === 1;
     },
+
+    async incrementStock(variantId: string, quantity: number, db: Db): Promise<void> {
+        await db.query(`UPDATE product_variants SET stock_quantity = stock_quantity + $2 WHERE id = $1;`,
+            [variantId, quantity]);
+    },
 }
