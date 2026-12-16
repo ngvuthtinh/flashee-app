@@ -85,7 +85,8 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
   - [x] Sửa lệch giờ: 40 cột `timestamp` đổi sang `timestamptz` (migration `timestamps-to-timestamptz`). Cột thời gian mới luôn dùng `timestamptz`.
   - [x] 5c. Admin hoàn tiền (`POST /api/orders/:id/refund`, `restrictTo('ADMIN')`): ba chặng lặp lại được, gọi cổng ngoài transaction. 5b + 5c đạt 30/30 (gồm 10 request đồng thời và đua với webhook).
 - [ ] **6. Admin (người bán)** 🟡: tất cả `protect` + `restrictTo('ADMIN')`.
-  - [ ] `POST/PUT/DELETE` sản phẩm (soft delete qua `is_active`, tạo product kèm variants trong transaction, lỗi UNIQUE → 409).
+  - [x] 6b. `POST/PUT/DELETE /api/admin/products`: tạo product kèm variants trong một transaction, soft delete qua `is_active`, lỗi UNIQUE → 409. Đạt 41/41.
+  - [ ] Làm sau: thêm variant vào product đã có, đổi giá, ẩn riêng một variant, upload ảnh.
   - [x] 6a. Quản lý tồn kho: `GET /api/admin/variants` và `POST /api/admin/variants/:id/receipts` (cộng dồn, mã phiếu `reference` UNIQUE chống cộng hai lần, bảng `stock_receipts` làm nhật ký). Cả router `/api/admin` dùng `protect` + `restrictTo`. Đạt 24/24.
   - [ ] Xem và cập nhật đơn hàng (giao hàng, huỷ).
   - [ ] Báo cáo doanh thu cơ bản (theo ngày, theo sản phẩm; chỉ tính đơn đã trả, trừ hoàn tiền); xem `EXPLAIN ANALYZE`.

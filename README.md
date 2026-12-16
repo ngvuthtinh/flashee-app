@@ -55,6 +55,8 @@ Vite proxies `/api/*` to the backend, so the browser talks to a single origin an
 | `POST /api/orders/:id/refund` | admin | Cancel a paid order if needed, then refund it through the gateway |
 | `GET /api/admin/variants` | admin | Stock of every variant (cursor pagination: `limit`, `after`) |
 | `POST /api/admin/variants/:id/receipts` | admin | Restock (`quantity`, `reference`); a repeated `reference` is not added twice |
+| `POST /api/admin/products` | admin | Create a product with its variants in one transaction; 409 on a duplicate SKU or color + size |
+| `PUT` / `DELETE /api/admin/products/:id` | admin | Edit name, description, `is_active` / deactivate (rows are kept) |
 | `POST /api/orders/:id/payments` | signed in, owner | Start (or return) the pending payment of an order; amount comes from the order |
 | `POST /api/webhooks/payment` | HMAC signature (`X-Signature`) | Gateway reports the result; repeats are ignored |
 
