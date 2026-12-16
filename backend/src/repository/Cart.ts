@@ -68,6 +68,8 @@ export const cartRepository = {
         return result.rows[0] || null;
     },
 
+    // FOR UPDATE OF ci: the cart lines stay locked until commit, so another tab cannot change a line
+    // between reading it here and deleting it after the order is created.
     async findForCheckout(userId: string, itemIds: string[], db: Db = pool) {
         const query = `SELECT ci.id, ci.product_variant_id, ci.quantity,
                           v.price AS unit_price, v.stock_quantity,
@@ -77,7 +79,8 @@ export const cartRepository = {
                    JOIN product_variants v ON v.id = ci.product_variant_id
                    JOIN products p ON p.id = v.product_id
                    WHERE c.user_id = $1 AND ci.id = ANY($2::uuid[])
-                   ORDER BY ci.product_variant_id;`;
+                   ORDER BY ci.product_variant_id
+                   FOR UPDATE OF ci;`;
         const result = await db.query<CheckoutLine>(query, [userId, itemIds]);
         return result.rows;
     },
