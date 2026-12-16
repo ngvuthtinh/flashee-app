@@ -97,6 +97,26 @@ export interface Order {
   payment_status: 'UNPAID' | 'PAID' | 'REFUNDED'
   total_amount: string
   shipping_address: string
+  created_at: string
+}
+
+export interface OrderItem {
+  product_name: string
+  image_url: string | null
+  color: string | null
+  size: string | null
+  quantity: number
+  unit_price: string
+  subtotal: string
+}
+
+export interface OrderDetail extends Order {
+  items: OrderItem[]
+}
+
+export interface OrderPage {
+  items: Order[]
+  pagination: { limit: number; has_more: boolean; next_cursor: string | null }
 }
 
 // The pending payment of an order. Only the gateway's signed webhook can move it on, never the browser.
@@ -283,6 +303,25 @@ export const api = {
       { cart_item_ids: cartItemIds, shipping_address: shippingAddress },
       { 'Idempotency-Key': idempotencyKey },
     )
+    return result.body.data.order
+  },
+
+  // Own orders, newest first, keyset pagination like the catalog.
+  async listOrders(after: string | null, limit = 10) {
+    const params = new URLSearchParams({ limit: String(limit) })
+    if (after) params.set('after', after)
+    const result = await authed<OrderPage>('GET', `/api/orders?${params}`)
+    return result.body.data
+  },
+
+  async getOrder(id: string) {
+    const result = await authed<{ order: OrderDetail }>('GET', `/api/orders/${encodeURIComponent(id)}`)
+    return result.body.data.order
+  },
+
+  // Only an unpaid order can be cancelled (409 otherwise); its items go back to stock.
+  async cancelOrder(id: string) {
+    const result = await authed<{ order: Order }>('POST', `/api/orders/${encodeURIComponent(id)}/cancel`)
     return result.body.data.order
   },
 

@@ -7,6 +7,7 @@ import {
   Link2,
   LogOut,
   Mail,
+  Package,
   Phone,
   RefreshCw,
   RotateCw,
@@ -192,6 +193,9 @@ export default function AccountPage({ user, cartCount, onUserChange, onLoggedOut
                   label="Your cart"
                   note={cartCount > 0 ? `${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : 'Empty'}
                 />
+              </Link>
+              <Link to="/orders" className={actionRow}>
+                <RowContent icon={Package} label="Your orders" />
               </Link>
               <Link to="/" className={actionRow}>
                 <RowContent icon={ShoppingBag} label="Continue shopping" />

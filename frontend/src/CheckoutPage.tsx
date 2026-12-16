@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ChevronLeft, CircleCheck, CreditCard, LoaderCircle } from 'lucide-react'
+import { ChevronLeft, CircleCheck, LoaderCircle } from 'lucide-react'
 import { Link, Navigate, useLocation } from 'react-router'
-import { api, ApiError, describeError, type CartItem, type Order, type Payment } from './api'
+import { api, ApiError, describeError, type CartItem, type Order } from './api'
 import { formatPrice, toneFor } from './format'
 import Picture from './Picture'
-import { Loading, Spinner } from './Spinner'
+import { orderStatus } from './orderStatus'
+import PaymentPanel from './PaymentPanel'
+import { Loading } from './Spinner'
 
 const page = 'mx-auto w-full max-w-[760px] px-5 pb-20 sm:px-8'
 const card = 'rounded-[28px] bg-white p-6 sm:p-8'
@@ -32,24 +34,8 @@ function Line({ item }: { item: CartItem }) {
   )
 }
 
-const PAYMENT_LABELS = { UNPAID: 'Not paid yet', PAID: 'Paid', REFUNDED: 'Refunded' } as const
-
-function Placed({ order }: { order: Order }) {
-  const [payment, setPayment] = useState<Payment | null>(null)
-  const [paying, setPaying] = useState(false)
-  const [payError, setPayError] = useState('')
-  const payable = order.status === 'PENDING' && order.payment_status === 'UNPAID'
-
-  async function pay() {
-    setPaying(true)
-    setPayError('')
-    try {
-      setPayment(await api.startPayment(order.id))
-    } catch (err) {
-      setPayError(describeError(err))
-    }
-    setPaying(false)
-  }
+function Placed({ order: placed }: { order: Order }) {
+  const [order, setOrder] = useState(placed)
 
   return (
     <main className={page}>
@@ -64,39 +50,15 @@ function Placed({ order }: { order: Order }) {
           <dt className="text-muted">Ship to</dt>
           <dd className="break-words">{order.shipping_address}</dd>
           <dt className="text-muted">Payment</dt>
-          <dd>{payment ? 'Waiting for confirmation' : PAYMENT_LABELS[order.payment_status]}</dd>
+          <dd>{orderStatus(order).label}</dd>
         </dl>
 
-        {/* There is no endpoint to read an order back yet, so this screen cannot learn that the payment succeeded. */}
-        {payment && (
-          <div className="w-full rounded-2xl bg-canvas px-5 py-4 text-[15px]">
-            <p className="font-semibold">Payment of {formatPrice(payment.amount)} started</p>
-            <p className="mt-1 text-muted">Waiting for the payment gateway to confirm it. This is a test gateway, no money moves.</p>
-            <p className="mt-2 break-all text-muted">
-              Reference <span className="select-all text-ink tabular-nums">{payment.id}</span>
-            </p>
-          </div>
-        )}
-        {payError && (
-          <p role="alert" className="text-[15px] text-danger">
-            {payError}
-          </p>
-        )}
+        <PaymentPanel order={order} onChange={setOrder} />
 
         <div className="mt-2 flex flex-wrap gap-3">
-          {payable && (
-            <button
-              type="button"
-              onClick={pay}
-              disabled={paying}
-              className={`flex cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-[15px] font-medium disabled:cursor-not-allowed disabled:opacity-40 ${
-                payment ? 'bg-canvas' : 'bg-brand text-white hover:bg-brand-hover'
-              }`}
-            >
-              {paying ? <Spinner /> : <CreditCard size={18} aria-hidden="true" />}
-              {paying ? 'Starting payment…' : payment ? 'Retry payment' : 'Pay now'}
-            </button>
-          )}
+          <Link to={`/orders/${order.id}`} className="rounded-full bg-canvas px-6 py-3 text-[15px] font-medium">
+            View order
+          </Link>
           <Link to="/" className="rounded-full bg-canvas px-6 py-3 text-[15px] font-medium">
             Continue shopping
           </Link>

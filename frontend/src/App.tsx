@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { api, type User } from './api'
 import LoginPage from './LoginPage'
 import AccountPage from './AccountPage'
 import CartPage from './CartPage'
 import CheckoutPage from './CheckoutPage'
+import OrderPage from './OrderPage'
+import OrdersPage from './OrdersPage'
 import ProductList from './ProductList'
 import ProductView from './ProductView'
 import StoreHeader from './StoreHeader'
@@ -146,6 +148,13 @@ export default function App() {
     checkout = <CheckoutPage onOrdered={refreshCartCount} />
   }
 
+  // Order pages need a session; after signing in, come back to the same address.
+  const orderRoute = (element: ReactElement) => {
+    if (session.status === 'loading') return <Loading className="p-8" />
+    if (session.status === 'out') return <Navigate to="/account" replace state={{ from: pathname }} />
+    return element
+  }
+
   return (
     <Routes>
       {/* A signed-out visitor shows no badge, even if a previous account had items. */}
@@ -154,6 +163,8 @@ export default function App() {
         <Route path="product/:id" element={<ProductView user={headerUser} onAdded={refreshCartCount} />} />
         <Route path="cart" element={cart} />
         <Route path="checkout" element={checkout} />
+        <Route path="orders" element={orderRoute(<OrdersPage />)} />
+        <Route path="orders/:id" element={orderRoute(<OrderPage />)} />
       </Route>
       <Route path="account" element={account} />
       <Route path="*" element={<Navigate to="/" replace />} />
