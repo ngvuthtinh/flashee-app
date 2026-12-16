@@ -84,3 +84,39 @@ export interface NewStockReceipt {
     reference: string;
     adminId: string;
 }
+
+export interface NewVariant {
+    sku: string;
+    price: number;
+    stock_quantity: number;
+    color: string | null;
+    size: string | null;
+}
+
+export interface NewProduct {
+    name: string;
+    description: string | null;
+    variants: NewVariant[];
+}
+
+export interface ProductUpdate {
+    name: string;
+    description: string | null;
+    is_active: boolean | null;      
+}
+
+export interface AdminProduct {
+    id: string;
+    name: string;
+    description: string | null;
+    is_active: boolean;
+}
+
+export interface CreatedVariant {
+    id: string;
+    sku: string;
+    price: string;               
+    stock_quantity: number;
+    color: string | null;
+    size: string | null;
+}

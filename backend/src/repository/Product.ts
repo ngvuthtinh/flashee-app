@@ -1,6 +1,7 @@
 import pool from '../config/db';
 import { Db } from '../database/transaction';
-import { ProductListItem, PublicVariant, PublicImage, AdminVariant } from '../model/Product';
+import { v7 as uuidv7 } from 'uuid';
+import { ProductListItem, PublicVariant, PublicImage, AdminVariant, AdminProduct, NewVariant, CreatedVariant, ProductUpdate } from '../model/Product';
 
 export const productRepository = {
     async findActivePage(limit: number, after: string | null, db: Db = pool): Promise<ProductListItem[]> {
@@ -79,5 +80,37 @@ export const productRepository = {
                    WHERE v.id = $1;`;
         const result = await db.query<AdminVariant>(query, [id]);
         return result.rows[0] || null;
+    },
+
+    async createProduct(name: string, description: string | null, db: Db): Promise<AdminProduct> {
+        const query = `INSERT INTO products (id, name, description)
+                   VALUES ($1, $2, $3)
+                   RETURNING id, name, description, is_active;`;
+        const result = await db.query<AdminProduct>(query, [uuidv7(), name, description]);
+        return result.rows[0]!;
+    },
+
+    async createVariant(productId: string, v: NewVariant, db: Db): Promise<CreatedVariant> {
+        const query = `INSERT INTO product_variants (id, product_id, sku, price, stock_quantity, color, size)
+                   VALUES ($1, $2, $3, $4, $5, $6, $7)
+                   RETURNING id, sku, price, stock_quantity, color, size;`;
+        const result = await db.query<CreatedVariant>(query,
+            [uuidv7(), productId, v.sku, v.price, v.stock_quantity, v.color, v.size]);
+        return result.rows[0]!;
+    },
+
+    async updateProduct(id: string, data: ProductUpdate, db: Db = pool): Promise<AdminProduct | null> {
+        const query = `UPDATE products
+                   SET name = $2, description = $3, is_active = COALESCE($4, is_active)
+                   WHERE id = $1
+                   RETURNING id, name, description, is_active;`;
+        const result = await db.query<AdminProduct>(query, [id, data.name, data.description, data.is_active]);
+        return result.rows[0] || null;
+    },
+
+    async deactivateProduct(id: string, db: Db = pool): Promise<boolean> {
+        const query = `UPDATE products SET is_active = false WHERE id = $1;`;
+        const result = await db.query(query, [id]);
+        return result.rowCount === 1;
     },
 }
