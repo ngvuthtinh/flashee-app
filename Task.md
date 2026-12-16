@@ -1,6 +1,6 @@
 # Chi tiết từng Task (Notion Page Content)
 
-Cập nhật lần cuối: 2026-12-07.
+Cập nhật lần cuối: 2026-12-08.
 
 **Ký hiệu:** ✅ xong hết · 🟡 đang làm hoặc còn việc · ⬜ chưa bắt đầu. Trong mỗi task, mục **Còn lại** (việc chưa xong) luôn nằm trên mục **Đã xong**.
 
@@ -34,7 +34,7 @@ Nguyên tắc: làm CRUD trước, **gắn authorization vào từng endpoint ng
 
 Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)? / chỉ chủ sở hữu (kiểm tra ownership ở service, chống IDOR)? / chỉ admin (`protect` + `restrictTo('ADMIN')`)? Mặc định từ chối, route công khai phải chọn có chủ đích.
 
-**Thứ tự theo hành trình khách hàng (xem → giỏ → mua), admin làm sau** vì admin chưa có người dùng và seed đã đủ dữ liệu để thử (có sẵn hàng giới hạn tồn kho 5 và 3 cho race condition). **Đang ở bước 5** (5a: xem đơn hàng; bước 3 còn 3g, làm sau).
+**Thứ tự theo hành trình khách hàng (xem → giỏ → mua), admin làm sau** vì admin chưa có người dùng và seed đã đủ dữ liệu để thử (có sẵn hàng giới hạn tồn kho 5 và 3 cho race condition). **Đang ở bước 6** (admin; bước 3 còn 3g, làm sau).
 
 - [x] **1. Khép lại phần xem sản phẩm** (Task 5) ✅ (còn mục tuỳ chọn)
   - [x] Schema có ràng buộc + `is_active`; seed `004_products.sql` (13 sản phẩm, 33 variant, gồm sản phẩm ẩn và hàng giới hạn).
@@ -73,14 +73,17 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
   - [x] 4.0. **State machine** của order và payment: liệt kê trạng thái, chuyển được từ đâu sang đâu, ai chuyển (kể cả huỷ, hết hạn, hoàn tiền). Làm **trước** webhook; thêm trạng thái còn thiếu bằng migration, mỗi lần chuyển là `UPDATE ... WHERE status = <trạng thái cũ>`. (Migration `add-payment-constraints`: thêm `REFUNDED`, `CHECK` tổ hợp `status` / `payment_status`.)
   - [x] 4a. Migration ràng buộc cho `payments` (trạng thái, một `PENDING` và một `SUCCEEDED` mỗi đơn, `transaction_id` UNIQUE). Thêm bảng log `payment_transactions` (chỉ thêm dòng, UNIQUE `(gateway_name, transaction_code)`), dùng ở 4c.
   - [x] 4b. `POST /api/orders/:id/payments` (chủ đơn; số tiền lấy từ DB; gọi lại trả cùng một thanh toán đang chờ). Đã test 12/12: 10 request đồng thời ra một thanh toán, đơn người khác 404, đơn đã huỷ 409.
-  - [x] 4c. Webhook có chữ ký HMAC; script đóng vai cổng; chuyển đơn sang `PAID` trong một transaction. `POST /api/webhooks/payment` (đứng trước `express.json()`), log vào `payment_transactions`. *Script đóng vai cổng (`scripts/gateway.ts`) chưa tạo.*
+  - [x] 4c. Webhook có chữ ký HMAC; script đóng vai cổng; chuyển đơn sang `PAID` trong một transaction. `POST /api/webhooks/payment` (đứng trước `express.json()`), log vào `payment_transactions`. Script đóng vai cổng: `npm run gateway`.
   - [x] 4d. Test webhook gọi nhiều lần (tuần tự và đồng thời), sai chữ ký, sai số tiền, đơn đã huỷ. Đạt 19/19: sai/thiếu chữ ký 401; sai số tiền bỏ qua nhưng vẫn log; lặp trả `duplicate`; đơn đã huỷ thành `CANCELLED`/`PAID`; 10 webhook đồng thời chỉ một cái có hiệu lực, không deadlock.
   - [x] 4e. Job huỷ đơn quá hạn chưa trả và **hoàn kho** (khoá theo `variant_id`). `npm run job:expire-orders` (hạn `ORDER_PAYMENT_TIMEOUT_MINUTES` = 15, advisory lock 727002). Đã test cả hai thứ tự đua với webhook. **Chưa bật lịch** (giống job cleanup).
-  - [ ] 4f. (Sau) sandbox thật; đối soát; cảnh báo khi có tiền cần hoàn. Frontend đã có nút **Pay now** (chưa tự biết khi trả xong, cần 5a).
-- [ ] **5. Đơn hàng sau khi đặt** ⬜
-  - [ ] `GET /api/orders` (đơn của mình, cursor pagination) và `GET /api/orders/:id` (chủ đơn, IDOR); trang lịch sử đơn.
-  - [ ] Khách / admin huỷ đơn: hoàn kho, đúng state machine.
-  - [ ] Hoàn tiền cho đơn đã trả rồi bị huỷ (gọi cổng giả, idempotent).
+  - [ ] 4f. (Sau) sandbox thật; đối soát; cảnh báo khi có tiền cần hoàn. Frontend đã có nút **Pay now**.
+- [x] **5. Đơn hàng sau khi đặt** ✅
+  - [x] 5a. `GET /api/orders` (đơn của mình, cursor pagination) và `GET /api/orders/:id` (chủ đơn, IDOR). Đạt 17/17.
+    - [x] Trang lịch sử đơn và chi tiết đơn ở frontend.
+    - [ ] Index cho danh sách: câu đang sắp theo `id`, index sẵn có là `(user_id, created_at)`; kiểm tra bằng `EXPLAIN` trên dữ liệu lớn.
+  - [x] 5b. Khách huỷ đơn chưa trả (`POST /api/orders/:id/cancel`): hoàn kho một lần dù bấm nhiều lần. Admin huỷ đơn đã trả nằm trong 5c.
+  - [x] Sửa lệch giờ: 40 cột `timestamp` đổi sang `timestamptz` (migration `timestamps-to-timestamptz`). Cột thời gian mới luôn dùng `timestamptz`.
+  - [x] 5c. Admin hoàn tiền (`POST /api/orders/:id/refund`, `restrictTo('ADMIN')`): ba chặng lặp lại được, gọi cổng ngoài transaction. 5b + 5c đạt 30/30 (gồm 10 request đồng thời và đua với webhook).
 - [ ] **6. Admin (người bán)** ⬜: tất cả `protect` + `restrictTo('ADMIN')`.
   - [ ] `POST/PUT/DELETE` sản phẩm (soft delete qua `is_active`, tạo product kèm variants trong transaction, lỗi UNIQUE → 409).
   - [ ] Quản lý tồn kho: nhập thêm hàng (cộng dồn `stock + n`, không ghi đè), xem kho.
@@ -104,6 +107,11 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
 - [ ] Cookie-based session để so với session-in-JWT.
 - [ ] Nợ hạ tầng: laptop, lịch chạy cleanup, test xoay refresh token (Task 13, 14, 15).
 - [ ] Category / lọc / tìm kiếm / sắp xếp theo giá; review index (Task 7); review sản phẩm, khuyến mãi (Task 9, 10).
+- [ ] **Đa ngôn ngữ (vi / en)**, làm sau phần thanh toán:
+  - Chọn ngôn ngữ: lựa chọn của người dùng → header `Accept-Language` hoặc `?lang=` → mặc định `vi`; chỉ nhận giá trị trong danh sách cho phép.
+  - FE: chữ giao diện, ngày giờ, tiền. BE: dữ liệu trong DB, email; lỗi trả **mã** để FE dịch.
+  - BE: bảng `product_translations (product_id, locale, name, description)`, `LEFT JOIN` + `COALESCE` để thiếu bản dịch thì dùng bản gốc.
+  - Khi có cache: ngôn ngữ phải nằm trong khoá cache (hoặc `Vary: Accept-Language`); cân nhắc cột `users.language` cho email.
 
 ---
 

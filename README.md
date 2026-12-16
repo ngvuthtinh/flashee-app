@@ -50,6 +50,9 @@ Vite proxies `/api/*` to the backend, so the browser talks to a single origin an
 | `POST /api/cart/items` | signed in | Add a variant (quantities accumulate) |
 | `PATCH` / `DELETE /api/cart/items/:id` | signed in, owner | Set the quantity / remove an item |
 | `POST /api/orders` | signed in | Check out selected cart items (`cart_item_ids`, `shipping_address`); all or nothing, 409 if sold out; optional `Idempotency-Key` header makes retries return the same order |
+| `GET /api/orders`, `GET /api/orders/:id` | signed in, owner | Order history (cursor pagination) and detail |
+| `POST /api/orders/:id/cancel` | signed in, owner | Cancel an unpaid order and return its stock |
+| `POST /api/orders/:id/refund` | admin | Cancel a paid order if needed, then refund it through the gateway |
 | `POST /api/orders/:id/payments` | signed in, owner | Start (or return) the pending payment of an order; amount comes from the order |
 | `POST /api/webhooks/payment` | HMAC signature (`X-Signature`) | Gateway reports the result; repeats are ignored |
 
