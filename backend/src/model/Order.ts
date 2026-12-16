@@ -24,13 +24,13 @@ export interface OrderItem {
     quantity: number;
     unit_price: string;
     subtotal: string;
-}
+} 
 
 export interface Payment {
     id: string;
     order_id: string;
     payment_method: string;
-    amount: number;
+    amount: string;
     status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
     transaction_id?: string;
     created_at: Date;
@@ -81,6 +81,16 @@ export interface GatewayEvent {
     paymentId: string;
     code: string;
     amount: string;
-    status: 'SUCCEEDED' | 'FAILED';
+    status: 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
     raw: string;
+}
+
+export interface OrderItemDetail {
+    product_name: string;
+    image_url: string | null;
+    color: string | null;
+    size: string | null;
+    quantity: number;
+    unit_price: string;
+    subtotal: string;
 }

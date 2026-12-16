@@ -5,6 +5,7 @@ import { productRepository } from "../repository/Product";
 import { orderRepository } from "../repository/Order";
 import { createHash, randomBytes } from 'node:crypto';
 import { isUniqueViolation } from "../database/errors";
+import { restock } from "./restock";
 
 function hashRequest(itemIds: string[], address: string): string {
     return createHash('sha256').update(JSON.stringify({ items: [...itemIds].sort(), address })).digest('hex');
@@ -51,5 +52,33 @@ export const orderService = {
             }
             return order;
         }
+    },
+
+    async list(userId: string, limit: number, after: string | null) {
+        const rows = await orderRepository.findPageForUser(userId, limit + 1, after);
+        const hasMore = rows.length > limit;
+        const items = hasMore ? rows.slice(0, limit) : rows;
+        const nextCursor = hasMore ? items[items.length - 1]!.id : null;
+        return { items, pagination: { limit, has_more: hasMore, next_cursor: nextCursor } };
+    },
+
+    async getById(userId: string, orderId: string) {
+        const order = await orderRepository.findByIdForUser(orderId, userId);
+        if (!order) throw AppError.notFound('Order not found');
+        const items = await orderRepository.findItemsDetail(orderId);
+        return { ...order, items };
+    },
+
+    async cancel(userId: string, orderId: string) {
+        const order = await orderRepository.findByIdForUser(orderId, userId);
+        if (!order) throw AppError.notFound('Order not found');
+
+        await withTransaction(async (client) => {
+            if (!(await orderRepository.cancelIfUnpaid(orderId, client))) {
+                throw AppError.conflict('Only unpaid orders can be cancelled');
+            }
+            await restock(orderId, client);
+        });
+        return orderRepository.findByIdForUser(orderId, userId);
     },
 };

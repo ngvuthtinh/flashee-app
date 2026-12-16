@@ -10,3 +10,7 @@ export function isValidSignature(body: Buffer, signature: string): boolean {
     const received = Buffer.from(signature);
     return expected.length === received.length && timingSafeEqual(expected, received);
 }
+
+export async function refundAtGateway(paymentId: string, amount: string) {
+    return { code: `RF-${paymentId}`, paymentId, amount, status: 'REFUNDED' };
+}

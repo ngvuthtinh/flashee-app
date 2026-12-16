@@ -17,4 +17,15 @@ export const paymentController = {
             next(error);
         }
     },
+
+    async refund(req: Request, res: Response, next: NextFunction) {
+        try {
+            const orderId = req.params['id'];
+            if (typeof orderId !== 'string' || !isUuid(orderId)) throw AppError.notFound('Order not found');
+            const order = await paymentService.refund(orderId);
+            res.status(200).json({ success: true, data: { order } });
+        } catch (error) {
+            next(error);
+        }
+    },
 }

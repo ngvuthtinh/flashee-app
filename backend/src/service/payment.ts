@@ -2,6 +2,8 @@ import { orderRepository } from "../repository/Order";
 import { paymentRepository } from "../repository/Payment";
 import { AppError } from "../errors/AppError";
 import { withTransaction } from "../database/transaction";
+import { restock } from './restock';
+import { refundAtGateway } from '../config/paymentGateway';
 
 export const paymentService = {
     async start(userId: string, orderId: string) {
@@ -34,5 +36,37 @@ export const paymentService = {
             }
             return 'processed';
         });
+    },
+
+    async refund(orderId: string) {
+        // 1. Đơn đang PAID thì huỷ và trả kho
+        await withTransaction(async (client) => {
+            if (await orderRepository.cancelIfPaid(orderId, client)) await restock(orderId, client);
+        });
+
+        const order = await orderRepository.findById(orderId);
+        if (!order) throw AppError.notFound('Order not found');
+        if (order.payment_status === 'REFUNDED') return order;            // đã hoàn rồi
+        if (order.status !== 'CANCELLED' || order.payment_status !== 'PAID') {
+            throw AppError.conflict('This order has nothing to refund');
+        }
+
+        const payment = await paymentRepository.findSucceeded(orderId);
+        if (!payment) return (await orderRepository.findById(orderId))!;  // request khác vừa hoàn xong
+
+        // 2. Gọi cổng, NGOÀI transaction
+        const refund = await refundAtGateway(payment.id, payment.amount);
+
+        // 3. Ghi nhận
+        await withTransaction(async (client) => {
+            await paymentRepository.addTransaction({
+                paymentId: payment.id, code: refund.code, amount: payment.amount,
+                status: 'REFUNDED', raw: JSON.stringify(refund),
+            }, client);
+            if (await paymentRepository.markRefunded(payment.id, client)) {
+                await orderRepository.markRefunded(orderId, client);
+            }
+        });
+        return (await orderRepository.findById(orderId))!;
     },
 };

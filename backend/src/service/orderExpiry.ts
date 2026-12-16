@@ -1,7 +1,7 @@
 import pool from '../config/db';
 import { withTransaction } from '../database/transaction';
 import { orderRepository } from '../repository/Order';
-import { productRepository } from '../repository/Product';
+import { restock } from './restock';
 
 const TIMEOUT_MINUTES = Number(process.env['ORDER_PAYMENT_TIMEOUT_MINUTES'] ?? 15);
 const EXPIRY_LOCK_ID = 727002;   // khác khoá của cleanup (727001)
@@ -12,9 +12,7 @@ async function expireOne(orderId: string): Promise<boolean> {
         // Huỷ TRƯỚC: không huỷ được nghĩa là đơn vừa được trả, đừng đụng vào kho
         if (!(await orderRepository.cancelIfUnpaid(orderId, client))) return false;
 
-        for (const item of await orderRepository.findItems(orderId, client)) {
-            await productRepository.incrementStock(item.product_variant_id, item.quantity, client);
-        }
+        await restock(orderId, client);
         return true;
     });
 }

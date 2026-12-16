@@ -40,4 +40,18 @@ export const paymentRepository = {
         return result.rowCount === 1;
     },
 
+    async findSucceeded(orderId: string, db: Db = pool): Promise<Payment | null> {
+        const query = `SELECT id, order_id, amount, status
+                   FROM payments
+                   WHERE order_id = $1 AND status = 'SUCCEEDED';`;
+        const result = await db.query<Payment>(query, [orderId]);
+        return result.rows[0] || null;
+    },
+
+    async markRefunded(id: string, db: Db): Promise<boolean> {
+        const query = `UPDATE payments SET status = 'REFUNDED' WHERE id = $1 AND status = 'SUCCEEDED';`;
+        const result = await db.query(query, [id]);
+        return result.rowCount === 1;
+    },
+
 };
