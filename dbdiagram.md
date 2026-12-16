@@ -154,6 +154,19 @@ Table product_variants {
   }
 }
 
+Table stock_receipts {
+  id uuid [primary key]
+  product_variant_id uuid [not null, ref: > product_variants.id]
+  quantity int [not null] // CHECK (quantity > 0)
+  reference varchar(100) [not null, unique] // receipt number: the same one is never added twice
+  created_by uuid [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    product_variant_id
+  }
+}
+
 Table orders {
   id uuid [primary key]
   user_id uuid [not null, ref: > users.id]

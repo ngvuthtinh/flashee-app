@@ -84,9 +84,9 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
   - [x] 5b. Khách huỷ đơn chưa trả (`POST /api/orders/:id/cancel`): hoàn kho một lần dù bấm nhiều lần. Admin huỷ đơn đã trả nằm trong 5c.
   - [x] Sửa lệch giờ: 40 cột `timestamp` đổi sang `timestamptz` (migration `timestamps-to-timestamptz`). Cột thời gian mới luôn dùng `timestamptz`.
   - [x] 5c. Admin hoàn tiền (`POST /api/orders/:id/refund`, `restrictTo('ADMIN')`): ba chặng lặp lại được, gọi cổng ngoài transaction. 5b + 5c đạt 30/30 (gồm 10 request đồng thời và đua với webhook).
-- [ ] **6. Admin (người bán)** ⬜: tất cả `protect` + `restrictTo('ADMIN')`.
+- [ ] **6. Admin (người bán)** 🟡: tất cả `protect` + `restrictTo('ADMIN')`.
   - [ ] `POST/PUT/DELETE` sản phẩm (soft delete qua `is_active`, tạo product kèm variants trong transaction, lỗi UNIQUE → 409).
-  - [ ] Quản lý tồn kho: nhập thêm hàng (cộng dồn `stock + n`, không ghi đè), xem kho.
+  - [x] 6a. Quản lý tồn kho: `GET /api/admin/variants` và `POST /api/admin/variants/:id/receipts` (cộng dồn, mã phiếu `reference` UNIQUE chống cộng hai lần, bảng `stock_receipts` làm nhật ký). Cả router `/api/admin` dùng `protect` + `restrictTo`. Đạt 24/24.
   - [ ] Xem và cập nhật đơn hàng (giao hàng, huỷ).
   - [ ] Báo cáo doanh thu cơ bản (theo ngày, theo sản phẩm; chỉ tính đơn đã trả, trừ hoàn tiền); xem `EXPLAIN ANALYZE`.
   - [ ] Route ban / thu hồi session (Task 3, dùng `sessionService.revokeAllByUser`, chốt số phận `/logout-all`).
