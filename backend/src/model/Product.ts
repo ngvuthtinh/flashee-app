@@ -67,3 +67,20 @@ export interface ProductDetail {
     variants: PublicVariant[];
     images: PublicImage[];
 }
+
+export interface AdminVariant {
+    id: string;
+    sku: string;
+    product_name: string;
+    color: string | null;
+    size: string | null;
+    stock_quantity: number;
+    is_active: boolean;
+}
+
+export interface NewStockReceipt {
+    variantId: string;
+    quantity: number;
+    reference: string;
+    adminId: string;
+}

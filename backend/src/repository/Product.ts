@@ -1,6 +1,6 @@
 import pool from '../config/db';
 import { Db } from '../database/transaction';
-import { ProductListItem, PublicVariant, PublicImage } from '../model/Product';
+import { ProductListItem, PublicVariant, PublicImage, AdminVariant } from '../model/Product';
 
 export const productRepository = {
     async findActivePage(limit: number, after: string | null, db: Db = pool): Promise<ProductListItem[]> {
@@ -57,5 +57,27 @@ export const productRepository = {
     async incrementStock(variantId: string, quantity: number, db: Db): Promise<void> {
         await db.query(`UPDATE product_variants SET stock_quantity = stock_quantity + $2 WHERE id = $1;`,
             [variantId, quantity]);
+    },
+
+    async findVariantStockPage(limit: number, after: string | null, db: Db = pool): Promise<AdminVariant[]> {
+        const query = `SELECT v.id, v.sku, p.name AS product_name, v.color, v.size, v.stock_quantity,
+                          (v.is_active AND p.is_active) AS is_active
+                   FROM product_variants v
+                   JOIN products p ON p.id = v.product_id
+                   WHERE ($2::uuid IS NULL OR v.id > $2)
+                   ORDER BY v.id
+                   LIMIT $1;`;
+        const result = await db.query<AdminVariant>(query, [limit, after]);
+        return result.rows;
+    },
+
+    async findVariantStockById(id: string, db: Db = pool): Promise<AdminVariant | null> {
+        const query = `SELECT v.id, v.sku, p.name AS product_name, v.color, v.size, v.stock_quantity,
+                          (v.is_active AND p.is_active) AS is_active
+                   FROM product_variants v
+                   JOIN products p ON p.id = v.product_id
+                   WHERE v.id = $1;`;
+        const result = await db.query<AdminVariant>(query, [id]);
+        return result.rows[0] || null;
     },
 }

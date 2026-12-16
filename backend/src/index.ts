@@ -8,6 +8,7 @@ import productRoutes from './routes/product'
 import webhookRoutes from './routes/webhook'
 import cartRoutes from './routes/cart'
 import orderRoutes from './routes/order'
+import adminRoutes from './routes/admin';
 import { googleConfig } from './config/google';
 import redis from './config/redis';
 
@@ -30,6 +31,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/product', productRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.use(errorHandler);
 
