@@ -20,7 +20,7 @@ export const adminOrderService = {
     },
 
     async getById(orderId: string) {
-        const order = await orderRepository.findById(orderId);
+        const order = await orderRepository.findWithCustomerById(orderId);
         if (!order) throw AppError.notFound('Order not found');
         const items = await orderRepository.findItemsDetail(orderId);
         return { ...order, items };

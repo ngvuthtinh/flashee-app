@@ -28,6 +28,12 @@ export const adminProductService = {
         }
     },
 
+    async getById(id: string) {
+        const product = await productRepository.findByIdIncludingInactive(id);
+        if (!product) throw AppError.notFound('Product not found');
+        return product;
+    },
+
     async update(id: string, data: ProductUpdate) {
         const product = await productRepository.updateProduct(id, data);
         if (!product) throw AppError.notFound('Product not found');

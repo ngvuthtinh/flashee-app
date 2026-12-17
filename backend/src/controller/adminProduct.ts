@@ -31,6 +31,15 @@ export const adminProductController = {
         }
     },
 
+    async getById(req: Request, res: Response, next: NextFunction) {
+        try {
+            const product = await adminProductService.getById(productId(req));
+            res.status(200).json({ success: true, data: { product } });
+        } catch (error) {
+            next(error);
+        }
+    },
+
     async update(req: Request, res: Response, next: NextFunction) {
         try {
             const { name, description, is_active } = req.body;

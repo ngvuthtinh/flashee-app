@@ -8,6 +8,7 @@ export interface User {
     password: string | null;
     role: UserRole;
     created_at: Date;
+    banned_at: Date | null;
 }
 
 export interface Country {
@@ -38,14 +39,14 @@ export interface UserAddress {
 // 2. DTOs for Auth (Register / Login)
 // ==========================================
 export interface RegisterDTO {
-  user_name: string;
-  email_address: string;
-  phone_number: string;
-  password: string;
+    user_name: string;
+    email_address: string;
+    phone_number: string;
+    password: string;
 }
 export interface LoginDTO {
-  email_address: string;
-  password: string;
+    email_address: string;
+    password: string;
 }
 // User that is safe to send to the Frontend (password hidden)
 export type SafeUser = Omit<User, 'password'>;

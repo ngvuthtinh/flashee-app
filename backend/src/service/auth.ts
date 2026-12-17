@@ -10,7 +10,7 @@ import { oauthAccountRepository } from '../repository/OAuthAccount';
 import { GoogleProfile } from './googleOAuth';
 import { sessionService } from './session';
 import { sessionRepository } from '../repository/Session';
-import {isUniqueViolation} from '../database/errors';
+import { isUniqueViolation } from '../database/errors';
 
 const jwtSecretEnv = process.env['JWT_SECRET'];
 if (!jwtSecretEnv) {
@@ -116,7 +116,9 @@ export const authService = {
         if (!user || !user.password || !isPasswordMatch) {
             throw AppError.unauthorized('Email or Password is wrong');
         }
-
+        if (user.banned_at) {
+            throw AppError.forbidden('This account has been banned');
+        }
         return withTransaction(async (client) => {
             const { sessionId, refreshToken } = await startSession(user.id, userAgent, client);
             return {
@@ -150,6 +152,10 @@ export const authService = {
         const user = await userRepository.findById(session.user_id);
         if (!user) {
             throw AppError.unauthorized('Invalid refresh token');
+        }
+
+        if (user.banned_at) {
+            throw AppError.unauthorized('This account has been banned');
         }
 
         const accessToken = generateToken(user.id, user.role, session.id);
@@ -223,6 +229,10 @@ export const authService = {
 
         const linked = await oauthAccountRepository.findByProviderUser('google', profile.sub);
         if (linked) {
+            const user = await userRepository.findById(linked.user_id);
+            if (user?.banned_at) {
+                throw AppError.forbidden('This account has been banned').withCode('account_banned');
+            }
             return withTransaction(async (client) => {
                 const { refreshToken } = await startSession(linked.user_id, userAgent, client);
                 return { refreshToken };

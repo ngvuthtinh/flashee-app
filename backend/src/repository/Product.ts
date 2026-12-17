@@ -67,7 +67,7 @@ export const productRepository = {
 
     // Admin: tồn kho thật của mọi variant, kể cả đã ẩn (cursor pagination).
     async findVariantStockPage(limit: number, after: string | null, db: Db = pool): Promise<AdminVariant[]> {
-        const query = `SELECT v.id, v.sku, p.name AS product_name, v.color, v.size, v.stock_quantity,
+        const query = `SELECT v.id, v.product_id, v.sku, p.name AS product_name, v.color, v.size, v.stock_quantity,
                           (v.is_active AND p.is_active) AS is_active
                    FROM product_variants v
                    JOIN products p ON p.id = v.product_id
@@ -80,7 +80,7 @@ export const productRepository = {
 
     // Admin: tồn kho thật của một variant.
     async findVariantStockById(id: string, db: Db = pool): Promise<AdminVariant | null> {
-        const query = `SELECT v.id, v.sku, p.name AS product_name, v.color, v.size, v.stock_quantity,
+        const query = `SELECT v.id, v.product_id, v.sku, p.name AS product_name, v.color, v.size, v.stock_quantity,
                           (v.is_active AND p.is_active) AS is_active
                    FROM product_variants v
                    JOIN products p ON p.id = v.product_id
@@ -123,5 +123,12 @@ export const productRepository = {
         const query = `UPDATE products SET is_active = false WHERE id = $1;`;
         const result = await db.query(query, [id]);
         return result.rowCount === 1;
+    },
+
+    // Admin: một product theo id kể cả khi đã ẩn (is_active = false), kèm description để form sửa hiện đúng giá trị cũ.
+    async findByIdIncludingInactive(id: string, db: Db = pool): Promise<AdminProduct | null> {
+        const query = `SELECT id, name, description, is_active FROM products WHERE id = $1;`;
+        const result = await db.query<AdminProduct>(query, [id]);
+        return result.rows[0] || null;
     },
 }

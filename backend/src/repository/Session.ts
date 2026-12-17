@@ -33,13 +33,15 @@ export const sessionRepository = {
         return result.rowCount === 1;
     },
 
-    // Tìm session còn hiệu lực (chưa bị thu hồi).
+    // Session còn hiệu lực: chưa bị thu hồi và user của nó chưa bị ban.
     async findActiveById(id: string, db: Db = pool): Promise<Session | null> {
-        const query = `SELECT * FROM sessions WHERE id = $1 AND revoked_at IS NULL LIMIT 1;`;
+        const query = `SELECT s.* FROM sessions s
+                       JOIN users u ON u.id = s.user_id
+                       WHERE s.id = $1 AND s.revoked_at IS NULL AND u.banned_at IS NULL
+                       LIMIT 1;`;
         const result = await db.query<Session>(query, [id]);
         return result.rows[0] || null;
     },
-
     // Thu hồi một session (logout).
     async revoke(id: string, db: Db = pool): Promise<void> {
         const query = `UPDATE sessions SET revoked_at = NOW() WHERE id = $1 AND revoked_at IS NULL;`;

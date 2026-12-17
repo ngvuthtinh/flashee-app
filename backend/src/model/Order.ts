@@ -15,6 +15,7 @@ export interface Order {
     total_amount: string;
     shipping_address: string;
     fulfillment_status: string;
+    paid_at: Date | null;
     created_at?: Date;
     updated_at?: Date;
 }
@@ -61,7 +62,7 @@ export interface CheckoutLine {
 
 export type OrderSummary = Pick<Order,
     'id' | 'order_code' | 'status' | 'payment_status' | 'total_amount' | 'shipping_address' | 'created_at' | 'fulfillment_status'>;
-export type AdminOrderSummary = OrderSummary & { customer_email: string };
+export type AdminOrderSummary = OrderSummary & { user_id: string; customer_email: string; customer_banned_at: Date | null };
 export type OrderLine = Pick<OrderItem, 'product_variant_id' | 'quantity'>;
 
 export interface NewOrder {

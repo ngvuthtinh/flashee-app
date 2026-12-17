@@ -70,6 +70,7 @@ export interface ProductDetail {
 
 export interface AdminVariant {
     id: string;
+    product_id: string;
     sku: string;
     product_name: string;
     color: string | null;
@@ -102,7 +103,7 @@ export interface NewProduct {
 export interface ProductUpdate {
     name: string;
     description: string | null;
-    is_active: boolean | null;      
+    is_active: boolean | null;
 }
 
 export interface AdminProduct {
@@ -115,7 +116,7 @@ export interface AdminProduct {
 export interface CreatedVariant {
     id: string;
     sku: string;
-    price: string;               
+    price: string;
     stock_quantity: number;
     color: string | null;
     size: string | null;

@@ -51,9 +51,9 @@ export const orderRepository = {
         return result.rows[0] || null;
     },
 
-    // PENDING/UNPAID -> PAID. Trả false nếu đơn không còn ở trạng thái đó.
+    // PENDING/UNPAID -> PAID, ghi luôn giờ trả tiền. Trả false nếu đơn không còn ở trạng thái đó.
     async markPaid(id: string, db: Db): Promise<boolean> {
-        const query = `UPDATE orders SET status = 'PAID', payment_status = 'PAID'
+        const query = `UPDATE orders SET status = 'PAID', payment_status = 'PAID', paid_at = now()
                        WHERE id = $1 AND status = 'PENDING' AND payment_status = 'UNPAID';`;
         const result = await db.query(query, [id]);
         return result.rowCount === 1;
@@ -168,8 +168,8 @@ export const orderRepository = {
         filter: { status: string | null; fulfillmentStatus: string | null },
         limit: number, after: string | null, db: Db = pool,
     ): Promise<AdminOrderSummary[]> {
-        const query = `SELECT o.id, o.order_code, o.status, o.payment_status, o.fulfillment_status,
-                          o.total_amount, o.shipping_address, o.created_at, u.email_address AS customer_email
+        const query = `SELECT o.id, o.user_id, o.order_code, o.status, o.payment_status, o.fulfillment_status,
+                          o.total_amount, o.shipping_address, o.created_at, u.email_address AS customer_email, u.banned_at AS customer_banned_at
                    FROM orders o
                    JOIN users u ON u.id = o.user_id
                    WHERE ($2::uuid IS NULL OR o.id < $2)
@@ -179,5 +179,16 @@ export const orderRepository = {
                    LIMIT $1;`;
         const result = await db.query<AdminOrderSummary>(query, [limit, after, filter.status, filter.fulfillmentStatus]);
         return result.rows;
+    },
+
+    // Admin: một đơn theo id, kèm chủ đơn (user_id, email) để hiện nút ban.
+    async findWithCustomerById(orderId: string, db: Db = pool): Promise<AdminOrderSummary | null> {
+        const query = `SELECT o.id, o.user_id, o.order_code, o.status, o.payment_status, o.fulfillment_status,
+                          o.total_amount, o.shipping_address, o.created_at, u.email_address AS customer_email, u.banned_at AS customer_banned_at
+                   FROM orders o
+                   JOIN users u ON u.id = o.user_id
+                   WHERE o.id = $1;`;
+        const result = await db.query<AdminOrderSummary>(query, [orderId]);
+        return result.rows[0] || null;
     },
 };
