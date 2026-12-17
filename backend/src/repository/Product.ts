@@ -4,6 +4,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { ProductListItem, PublicVariant, PublicImage, AdminVariant, AdminProduct, NewVariant, CreatedVariant, ProductUpdate } from '../model/Product';
 
 export const productRepository = {
+    // Trang chủ: sản phẩm đang bán (cursor pagination) kèm giá thấp nhất, còn hàng hay không, ảnh thumbnail.
     async findActivePage(limit: number, after: string | null, db: Db = pool): Promise<ProductListItem[]> {
         const query = `SELECT p.id, p.name, p.description,
                               MIN(v.price) AS price_from,
@@ -19,12 +20,14 @@ export const productRepository = {
         return result.rows;
     },
 
+    // Một sản phẩm đang bán (is_active = false thì coi như không có).
     async findActiveById(id: string, db: Db = pool): Promise<{ id: string; name: string; description: string | null } | null> {
         const query = `SELECT id, name, description FROM products WHERE id = $1 AND is_active;`;
         const result = await db.query(query, [id]);
         return result.rows[0] || null;
     },
 
+    // Các variant đang bán của sản phẩm; chỉ báo in_stock, không lộ số lượng thật.
     async findActiveVariants(productId: string, db: Db = pool): Promise<PublicVariant[]> {
         const query = `SELECT id, color, size, price, (stock_quantity > 0) AS in_stock
                        FROM product_variants
@@ -34,6 +37,7 @@ export const productRepository = {
         return result.rows;
     },
 
+    // Ảnh của sản phẩm, thumbnail lên đầu.
     async findImages(productId: string, db: Db = pool): Promise<PublicImage[]> {
         const query = `SELECT color, image_url, is_thumbnail
                    FROM product_images
@@ -55,11 +59,13 @@ export const productRepository = {
         return result.rowCount === 1;
     },
 
+    // Cộng kho (restock, nhập hàng). Không cần điều kiện vì cộng không bao giờ làm kho âm.
     async incrementStock(variantId: string, quantity: number, db: Db): Promise<void> {
         await db.query(`UPDATE product_variants SET stock_quantity = stock_quantity + $2 WHERE id = $1;`,
             [variantId, quantity]);
     },
 
+    // Admin: tồn kho thật của mọi variant, kể cả đã ẩn (cursor pagination).
     async findVariantStockPage(limit: number, after: string | null, db: Db = pool): Promise<AdminVariant[]> {
         const query = `SELECT v.id, v.sku, p.name AS product_name, v.color, v.size, v.stock_quantity,
                           (v.is_active AND p.is_active) AS is_active
@@ -72,6 +78,7 @@ export const productRepository = {
         return result.rows;
     },
 
+    // Admin: tồn kho thật của một variant.
     async findVariantStockById(id: string, db: Db = pool): Promise<AdminVariant | null> {
         const query = `SELECT v.id, v.sku, p.name AS product_name, v.color, v.size, v.stock_quantity,
                           (v.is_active AND p.is_active) AS is_active
@@ -82,6 +89,7 @@ export const productRepository = {
         return result.rows[0] || null;
     },
 
+    // Tạo product. Gọi trong transaction cùng createVariant.
     async createProduct(name: string, description: string | null, db: Db): Promise<AdminProduct> {
         const query = `INSERT INTO products (id, name, description)
                    VALUES ($1, $2, $3)
@@ -90,6 +98,7 @@ export const productRepository = {
         return result.rows[0]!;
     },
 
+    // Tạo một variant của product. Trùng sku hoặc color+size thì Postgres báo lỗi UNIQUE.
     async createVariant(productId: string, v: NewVariant, db: Db): Promise<CreatedVariant> {
         const query = `INSERT INTO product_variants (id, product_id, sku, price, stock_quantity, color, size)
                    VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -99,6 +108,7 @@ export const productRepository = {
         return result.rows[0]!;
     },
 
+    // Sửa name/description. is_active = null thì giữ nguyên (COALESCE). Trả null nếu không có product.
     async updateProduct(id: string, data: ProductUpdate, db: Db = pool): Promise<AdminProduct | null> {
         const query = `UPDATE products
                    SET name = $2, description = $3, is_active = COALESCE($4, is_active)
@@ -108,6 +118,7 @@ export const productRepository = {
         return result.rows[0] || null;
     },
 
+    // Soft delete: chỉ đặt is_active = false, giữ row vì order_items còn tham chiếu.
     async deactivateProduct(id: string, db: Db = pool): Promise<boolean> {
         const query = `UPDATE products SET is_active = false WHERE id = $1;`;
         const result = await db.query(query, [id]);

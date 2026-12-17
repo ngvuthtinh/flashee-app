@@ -5,6 +5,7 @@ import { CartItemView } from '../model/Cart';
 import { CheckoutLine } from '../model/Order';
 
 export const cartRepository = {
+    // Mỗi user một cart: INSERT ... DO NOTHING rồi SELECT, nên hai request cùng lúc cũng không tạo trùng.
     async getOrCreateCartId(userId: string, db: Db = pool): Promise<string> {
         await db.query(
             `INSERT INTO carts (id, user_id) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING;`,
@@ -14,6 +15,7 @@ export const cartRepository = {
         return result.rows[0]!.id;
     },
 
+    // Thêm vào cart; đã có variant đó thì cộng dồn quantity. Variant/product ngừng bán thì không thêm (trả null).
     async upsertItem(cartId: string, variantId: string, quantity: number, db: Db = pool) {
         const query = `INSERT INTO cart_items (id, cart_id, product_variant_id, quantity)
                        SELECT $1::uuid, $2::uuid, v.id, $4::int
@@ -26,6 +28,7 @@ export const cartRepository = {
         return result.rows[0] || null;
     },
 
+    // Cart của user kèm tên, ảnh, giá hiện tại. available = còn bán, in_stock = còn hàng; subtotal chỉ tính món còn bán.
     async findItemsByUserId(userId: string, db: Db = pool): Promise<(CartItemView & { subtotal: string })[]> {
         const query = `SELECT ci.id,
                           ci.product_variant_id,
@@ -52,6 +55,7 @@ export const cartRepository = {
         return result.rows;
     },
 
+    // Xoá một item. Có điều kiện cart_id của userId nên không xoá được item của người khác (chống IDOR).
     async deleteItem(userId: string, itemId: string, db: Db = pool): Promise<boolean> {
         const query = `DELETE FROM cart_items
                    WHERE id = $1 AND cart_id = (SELECT id FROM carts WHERE user_id = $2);`;
@@ -59,6 +63,7 @@ export const cartRepository = {
         return (result.rowCount ?? 0) > 0;
     },
 
+    // Đặt quantity mới (không cộng dồn), cũng kiểm tra chủ cart.
     async updateItemQuantity(userId: string, itemId: string, quantity: number, db: Db = pool) {
         const query = `UPDATE cart_items
                    SET quantity = $3
@@ -85,6 +90,7 @@ export const cartRepository = {
         return result.rows;
     },
 
+    // Xoá nhiều item sau khi tạo đơn; trả về số dòng đã xoá để service kiểm tra.
     async deleteItems(userId: string, itemIds: string[], db: Db = pool): Promise<number> {
          const result = await db.query(
             `DELETE FROM cart_items WHERE id = ANY($1::uuid[]) 
