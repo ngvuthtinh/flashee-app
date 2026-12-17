@@ -20,6 +20,7 @@ Open `backend/.env` and fill in your own values:
 - `JWT_SECRET`: use your own long random string, never the example value.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: from Google Cloud Console (OAuth client). The authorized redirect URI must be exactly `http://localhost:3000/api/auth/google/callback`. Only needed for Google login.
 - `REDIS_URL`, `FRONTEND_URL`: the defaults in `.env.example` work for local dev.
+- `BUSINESS_TIME_ZONE`: the shop's time zone (IANA name, default `Asia/Ho_Chi_Minh`); the revenue reports group sales by day in this zone unless a request sends `tz`.
 
 Start Postgres and Redis, create the schema, load seed data, run the API:
 
@@ -56,10 +57,13 @@ Vite proxies `/api/*` to the backend, so the browser talks to a single origin an
 | `GET /api/admin/variants` | admin | Stock of every variant (cursor pagination: `limit`, `after`) |
 | `POST /api/admin/variants/:id/receipts` | admin | Restock (`quantity`, `reference`); a repeated `reference` is not added twice |
 | `POST /api/admin/products` | admin | Create a product with its variants in one transaction; 409 on a duplicate SKU or color + size |
+| `GET /api/admin/products/:id` | admin | One product, hidden ones included, with its `description` (the edit form sends it back because `PUT` replaces it) |
 | `PUT` / `DELETE /api/admin/products/:id` | admin | Edit name, description, `is_active` / deactivate (rows are kept) |
 | `GET /api/admin/orders`, `GET /api/admin/orders/:id` | admin | All orders with the customer email (cursor pagination, filters `status`, `fulfillment_status`) and order detail |
 | `POST /api/admin/orders/:id/ship`, `/deliver` | admin | Move an order `UNFULFILLED` → `SHIPPED` → `DELIVERED`; a wrong step is a 409 |
 | `POST /api/admin/orders/:id/cancel` | admin | Cancel an unpaid order and return its stock; a paid one has to be refunded |
+| `GET /api/admin/reports/revenue/daily`, `/products` | admin | Revenue per day / best-selling products for `from`–`to` (`YYYY-MM-DD`, max 366 days, optional `tz`, `limit`); only orders still `PAID` count |
+| `POST /api/admin/users/:id/ban`, `/unban` | admin | Ban a customer (all sessions are revoked, login and refresh are refused) / lift the ban; admins cannot be banned |
 | `POST /api/orders/:id/payments` | signed in, owner | Start (or return) the pending payment of an order; amount comes from the order |
 | `POST /api/webhooks/payment` | HMAC signature (`X-Signature`) | Gateway reports the result; repeats are ignored |
 

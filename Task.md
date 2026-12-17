@@ -1,6 +1,6 @@
 # Chi tiết từng Task (Notion Page Content)
 
-Cập nhật lần cuối: 2026-12-08.
+Cập nhật lần cuối: 2026-12-18.
 
 **Ký hiệu:** ✅ xong hết · 🟡 đang làm hoặc còn việc · ⬜ chưa bắt đầu. Trong mỗi task, mục **Còn lại** (việc chưa xong) luôn nằm trên mục **Đã xong**.
 
@@ -15,7 +15,7 @@ Cập nhật lần cuối: 2026-12-08.
 | 13 | Run PostgreSQL & Redis in Docker | 1. Infra & DB | 🟡 | Dựng lại trên laptop; (tuỳ chọn) tắt Postgres native |
 | 14 | Tách cleanup job thành cron | 1. Infra & DB | 🟡 | Bật lịch chạy (hoãn có chủ đích đến khi chọn nơi deploy) |
 | 15 | Gộp refresh token vào session & xoay có ngưỡng | 1. Infra & DB | 🟡 | Test thật xoay token; chạy migration trên laptop |
-| 3 | Refactor Auth & Token Blacklist | 2. Auth & Users | 🟡 | Route admin ban / thu hồi session |
+| 3 | Refactor Auth & Token Blacklist | 2. Auth & Users | ✅ | — |
 | 4 | User Profile & Ranking System | 2. Auth & Users | 🟡 | Cơ chế ranking (bảng `user_profiles` đã có) |
 | 11 | Auth Cleanup & Input Validation | 2. Auth & Users | ✅ | |
 | 12 | Google OAuth 2.0 Login | 2. Auth & Users | 🟡 | ADR; 6 việc xử lý sau (unlink, race, hiển thị Google...) |
@@ -85,13 +85,26 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
   - [x] Sửa lệch giờ: 40 cột `timestamp` đổi sang `timestamptz` (migration `timestamps-to-timestamptz`). Cột thời gian mới luôn dùng `timestamptz`.
   - [x] 5c. Admin hoàn tiền (`POST /api/orders/:id/refund`, `restrictTo('ADMIN')`): ba chặng lặp lại được, gọi cổng ngoài transaction. 5b + 5c đạt 30/30 (gồm 10 request đồng thời và đua với webhook).
 - [ ] **6. Admin (người bán)** 🟡: tất cả `protect` + `restrictTo('ADMIN')`.
-  - [x] 6b. `POST/PUT/DELETE /api/admin/products`: tạo product kèm variants trong một transaction, soft delete qua `is_active`, lỗi UNIQUE → 409. Đạt 41/41.
-  - [ ] Làm sau: thêm variant vào product đã có, đổi giá, ẩn riêng một variant, upload ảnh.
-  - [x] 6a. Quản lý tồn kho: `GET /api/admin/variants` và `POST /api/admin/variants/:id/receipts` (cộng dồn, mã phiếu `reference` UNIQUE chống cộng hai lần, bảng `stock_receipts` làm nhật ký). Cả router `/api/admin` dùng `protect` + `restrictTo`. Đạt 24/24.
-  - [x] 6c. Quản lý đơn: `GET /api/admin/orders(/:id)` (lọc `status`, `fulfillment_status`), `POST .../ship`, `.../deliver`, `.../cancel`. Cột `fulfillment_status` riêng (`UNFULFILLED` → `SHIPPED` → `DELIVERED`), đơn đã gửi không huỷ/hoàn tiền được nữa. Đạt 44/44.
+  - [x] 6a. Quản lý tồn kho: `GET /api/admin/variants` và `POST /api/admin/variants/:id/receipts` (cộng dồn, mã phiếu `reference` UNIQUE chống cộng hai lần, bảng `stock_receipts` làm nhật ký). Cả router `/api/admin` dùng `protect` + `restrictTo`. Danh sách trả thêm `product_id` (FE cần để gọi `PUT` / `DELETE` sản phẩm). Đạt 24/24.
+  - [x] 6b. `POST/PUT/DELETE /api/admin/products`: tạo product kèm variants trong một transaction, soft delete qua `is_active`, lỗi UNIQUE → 409. Thêm `GET /api/admin/products/:id` (đọc cả sản phẩm đã ẩn, kèm `description`, để form sửa điền sẵn vì `PUT` thay cả `description`). Đạt 41/41.
+  - [x] 6c. Quản lý đơn: `GET /api/admin/orders(/:id)` (lọc `status`, `fulfillment_status`), `POST .../ship`, `.../deliver`, `.../cancel`. Cột `fulfillment_status` riêng (`UNFULFILLED` → `SHIPPED` → `DELIVERED`), đơn đã gửi không huỷ/hoàn tiền được nữa. Danh sách và chi tiết đơn của admin trả thêm `user_id`, `customer_email`, `customer_banned_at` (FE cần cho nút ban / unban). Đạt 44/44.
+  - [x] 6d. Báo cáo doanh thu: `GET /api/admin/reports/revenue/daily` và `/products` (`from`, `to` bắt buộc, `tz` tuỳ chọn, `limit` cho sản phẩm). Doanh thu = đơn `status = PAID` (đơn hoàn tiền, đơn tiền về sau khi huỷ, đơn chưa trả đều không tính). Cột `orders.paid_at` do `markPaid` ghi, CHECK: đơn `PAID` phải có `paid_at`. Ngày tính theo múi giờ, mặc định `BUSINESS_TIME_ZONE` (`Asia/Ho_Chi_Minh`), tên được Postgres kiểm tra qua `pg_timezone_names` (Node `Intl` thiếu `UTC` và `Asia/Ho_Chi_Minh`). Đạt 36/36.
+    - `EXPLAIN ANALYZE` trên 300.000 đơn: khoảng 3 ngày 15,0 → 2,9 ms nhờ partial index `orders_paid_at_idx (paid_at) WHERE status = 'PAID'` (đã có migration); khoảng 1 tháng chỉ 19,6 → 16,4 ms; báo cáo theo sản phẩm tốn chủ yếu ở việc đọc `order_items`.
+  - [x] 6e. Ban / unban: cột `users.banned_at`; `POST /api/admin/users/:id/ban` và `/unban`. Ban ghi `banned_at` rồi thu hồi mọi session (chạy lại được, ban hai lần không đổi giờ); không ban được admin; chặn ở `login` (sau khi kiểm tra mật khẩu), `refresh` (401) và Google login (`account_banned`). Đạt 26/26.
+    - Test đua (ban lúc đang login) tìm ra khe hở: `login` đọc user trước khi bcrypt chạy ~250ms. Đã vá bằng cách `sessionRepository.findActiveById` JOIN `users.banned_at`, nên session lọt qua khe không dùng được (kiểm tra tại lúc dùng, giống Django / Devise).
+    - Còn tồn dư: session lọt qua khe vẫn `revoked_at = NULL`, nếu admin unban thì dùng lại được. Muốn kín hẳn: `FOR SHARE` trên dòng user trong `startSession`. Frontend chưa có thông báo cho mã `account_banned`.
   - [ ] Làm sau: mã vận đơn, giao từng phần, trả hàng, hãng vận chuyển báo qua webhook, hiển thị trạng thái giao hàng ở trang đơn của khách.
-  - [ ] Báo cáo doanh thu cơ bản (theo ngày, theo sản phẩm; chỉ tính đơn đã trả, trừ hoàn tiền); xem `EXPLAIN ANALYZE`.
-  - [ ] Route ban / thu hồi session (Task 3, dùng `sessionService.revokeAllByUser`, chốt số phận `/logout-all`).
+  - [ ] **6f. Phân quyền theo vai trò (quan trọng)**: thay `restrictTo('ADMIN')` (hiện chỉ có `ADMIN` / `CUSTOMER`) bằng vai trò và quyền cụ thể. Ví dụ: chủ shop (tất cả), quản lý sản phẩm, kho (nhập hàng, tồn kho), chăm sóc khách (xem đơn, huỷ, hoàn tiền), kế toán (báo cáo).
+    - Cần: bảng vai trò → quyền, middleware `requirePermission(...)`, ràng buộc cho `users.role`, test từng vai trò vào đúng chỗ và bị chặn đúng chỗ (401 / 403).
+    - Cân nhắc: `role` nằm trong JWT nên đổi quyền phải đăng nhập lại; có thể kiểm tra quyền lúc request (kèm cache như session). Không cho tự đổi quyền của mình, và chỉ chủ shop được ban hoặc đổi quyền admin khác.
+  - [ ] **6g. Tạo tài khoản nhân viên (quan trọng)**: admin tạo tài khoản nhân viên ngay trong trang quản trị, không sửa database bằng tay. Làm **sau 6f** vì phải có vai trò để gán.
+    - `POST /api/admin/users` (chọn vai trò) và danh sách user có `user_id` (cho nút ban ở FE). Cách tạo: mời qua email (link đặt mật khẩu có hạn, dùng một lần), hoặc đặt mật khẩu tạm và bắt đổi ở lần đăng nhập đầu.
+    - Đăng ký công khai vẫn luôn ra `CUSTOMER`; chỉ tài khoản có quyền mới tạo được nhân viên.
+  - [ ] **6h. Quản lý variant và ảnh của sản phẩm** (FE đang thiếu API để làm các màn này):
+    - Mở rộng `GET /api/admin/products/:id`: trả thêm `variants: [{ id, sku, color, size, price, stock_quantity, is_active }]` và `images: [{ color, image_url, is_thumbnail }]`; chạy cả với sản phẩm đã ẩn (ảnh công khai thì sản phẩm ẩn không có).
+    - `POST /api/admin/products/:id/variants`: body `{ sku, price, stock_quantity, color?, size? }`; 409 khi trùng SKU hoặc trùng color + size, giống lúc tạo sản phẩm.
+    - `PUT /api/admin/variants/:id`: chỉ sửa `price` và `is_active`. Không cho sửa `stock_quantity` trực tiếp (tồn kho chỉ đổi qua phiếu nhập hàng). Đổi giá không làm sai đơn cũ vì `order_items.unit_price` đã lưu giá lúc mua, nhưng giỏ hàng đang có món đó sẽ lấy giá mới.
+    - Upload ảnh mới là bài riêng, làm sau (nhận file, kiểm tra loại và dung lượng, chọn nơi lưu). Hiện ảnh chỉ là file SVG trong `frontend/public`.
 - [ ] **7. Tài liệu thiết kế** ⬜
   - [ ] Kiến trúc hệ thống và database schema (`dbdiagram.md` đã có).
   - [ ] State machine, cách xử lý tồn kho khi mua đồng thời (có số đo ở 3c, 3d, 3e), webhook gọi nhiều lần.
@@ -213,12 +226,12 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
 
 ## EPIC 2: AUTHENTICATION & USERS
 
-### 3. Refactor Auth & Token Blacklist · 🟡
+### 3. Refactor Auth & Token Blacklist · ✅
 
 **Mục tiêu:** Tăng cường an toàn xác thực và kiểm soát thu hồi phiên đăng nhập.
 
 **Còn lại:**
-- [ ] **Admin thu hồi session (ban user):** chỉ dành cho admin, không làm nút "Log out all devices" cho user thường ở frontend. Cần route cho admin (`protect` + `restrictTo('ADMIN')`) nhận `userId` đích rồi gọi `sessionService.revokeAllByUser`, kèm cờ khoá/ban user (chặn login và refresh). Hiện `POST /logout-all` chỉ thu hồi session của chính người gọi.
+- [x] **Admin thu hồi session (ban user):** làm ở Task 6e (`POST /api/admin/users/:id/ban`, `/unban`, cột `users.banned_at`; ban thu hồi mọi session và chặn `login`, `refresh`, Google login). `POST /logout-all` của khách giữ nguyên, chỉ thu hồi session của chính người gọi.
 
 **Đã xong:**
 - [x] Thống nhất thuật toán băm mật khẩu chuẩn (Argon2id hoặc Bcrypt với cost factor ≥ 12).

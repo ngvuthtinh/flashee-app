@@ -8,6 +8,7 @@ Table users {
   phone_number varchar(20) // nullable: Google-only users have no phone number
   password varchar // nullable: Google-only users have no password (login must reject NULL)
   role varchar [not null]
+  banned_at timestamptz // NULL = not banned; a ban also revokes every session, and login / refresh are refused while it is set
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [default: `now()`]
 
@@ -178,6 +179,7 @@ Table orders {
   discount_amount decimal(12,2) [not null, default: 0]
   total_amount decimal(12,2) [not null] // CHECK: amounts >= 0 and total = subtotal + shipping_fee - discount
   shipping_address text [not null]
+  paid_at timestamptz // set by markPaid; CHECK: a PAID order must have it. Revenue reports group by this, not by created_at
   fulfillment_status varchar(20) [not null, default: 'UNFULFILLED'] // CHECK IN ('UNFULFILLED', 'SHIPPED', 'DELIVERED'); CHECK: anything but UNFULFILLED needs status PAID
   idempotency_key varchar(255) // client-chosen key; NULL when the header is not sent
   request_hash varchar(64) // hash of the request that used the key; set together with it
@@ -188,6 +190,7 @@ Table orders {
     (user_id, idempotency_key) [unique] // One order per key per user
     (user_id, created_at) // Optimizes the API "view my order history" — also serves queries filtering by user_id alone (leftmost prefix), so no separate single-column index is needed
     status // Optimizes the Admin dashboard: "filter pending orders"
+    paid_at [note: 'partial index WHERE status = PAID: the revenue reports filter by a date range']
   }
 }
 
