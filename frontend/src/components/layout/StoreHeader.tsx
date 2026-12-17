@@ -1,6 +1,6 @@
-import { ShoppingCart, UserRound } from 'lucide-react'
+import { LayoutDashboard, ShoppingCart, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
-import type { User } from './api'
+import type { User } from '@/lib/api'
 
 interface StoreHeaderProps {
   // undefined while the session is still being restored
@@ -17,6 +17,12 @@ export default function StoreHeader({ user, cartCount }: StoreHeaderProps) {
         </Link>
         {user !== undefined && (
           <nav className="flex items-center gap-6">
+            {user?.role === 'ADMIN' && (
+              <Link to="/admin" className="flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+                <LayoutDashboard size={18} aria-hidden="true" />
+                Admin
+              </Link>
+            )}
             <Link to="/cart" aria-label={cartCount > 0 ? `Cart, ${cartCount} items` : 'Cart'} className="p-1">
               {/* data-cart-target is where flyToCart lands */}
               <span data-cart-target className="relative block">

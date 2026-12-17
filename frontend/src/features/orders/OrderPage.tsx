@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { api, describeError, type Order, type OrderDetail } from './api'
-import { formatPrice, toneFor } from './format'
+import { api, describeError, type Order, type OrderDetail } from '@/lib/api'
+import { formatPrice, toneFor } from '@/lib/format'
 import { formatDate, orderStatus } from './orderStatus'
 import PaymentPanel from './PaymentPanel'
-import Picture from './Picture'
-import { Loading, Spinner } from './Spinner'
+import Picture from '@/components/ui/Picture'
+import { Loading, Spinner } from '@/components/ui/Spinner'
 
 const card = 'rounded-[28px] bg-white p-6 sm:p-8'
 

@@ -1,16 +1,22 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
-import { api, type User } from './api'
-import LoginPage from './LoginPage'
-import AccountPage from './AccountPage'
-import CartPage from './CartPage'
-import CheckoutPage from './CheckoutPage'
-import OrderPage from './OrderPage'
-import OrdersPage from './OrdersPage'
-import ProductList from './ProductList'
-import ProductView from './ProductView'
-import StoreHeader from './StoreHeader'
-import { Loading } from './Spinner'
+import { api, type User } from '@/lib/api'
+import LoginPage from '@/features/auth/LoginPage'
+import AccountPage from '@/features/auth/AccountPage'
+import CartPage from '@/features/cart/CartPage'
+import AdminLayout from '@/features/admin/AdminLayout'
+import AdminOrderPage from '@/features/admin/OrderPage'
+import AdminOrdersPage from '@/features/admin/OrdersPage'
+import AdminOverviewPage from '@/features/admin/OverviewPage'
+import AdminReportsPage from '@/features/admin/ReportsPage'
+import AdminStockPage from '@/features/admin/StockPage'
+import CheckoutPage from '@/features/checkout/CheckoutPage'
+import OrderPage from '@/features/orders/OrderPage'
+import OrdersPage from '@/features/orders/OrdersPage'
+import ProductList from '@/features/catalog/ProductList'
+import ProductView from '@/features/catalog/ProductView'
+import StoreHeader from '@/components/layout/StoreHeader'
+import { Loading } from '@/components/ui/Spinner'
 
 type Session = { status: 'loading' } | { status: 'out' } | { status: 'in'; user: User }
 
@@ -23,6 +29,7 @@ const OAUTH_ERRORS: Record<string, string> = {
   invalid_state: 'Google sign-in could not be verified. Please try again.',
   email_taken: 'This email is already registered with a password. Please sign in with your password.',
   email_not_verified: 'Your Google email is not verified.',
+  account_banned: 'This account has been banned.',
   google_failed: GENERIC_OAUTH_ERROR,
 }
 
@@ -155,6 +162,14 @@ export default function App() {
     return element
   }
 
+  // Admin screens: signed out goes to sign in, a customer goes home. The server checks the role again on every call.
+  const adminRoute = (element: ReactElement) => {
+    if (session.status === 'loading') return <Loading className="p-8" />
+    if (session.status === 'out') return <Navigate to="/account" replace state={{ from: pathname }} />
+    if (session.user.role !== 'ADMIN') return <Navigate to="/" replace />
+    return element
+  }
+
   return (
     <Routes>
       {/* A signed-out visitor shows no badge, even if a previous account had items. */}
@@ -165,6 +180,13 @@ export default function App() {
         <Route path="checkout" element={checkout} />
         <Route path="orders" element={orderRoute(<OrdersPage />)} />
         <Route path="orders/:id" element={orderRoute(<OrderPage />)} />
+        <Route path="admin" element={adminRoute(<AdminLayout />)}>
+          <Route index element={<AdminOverviewPage />} />
+          <Route path="orders" element={<AdminOrdersPage />} />
+          <Route path="orders/:id" element={<AdminOrderPage />} />
+          <Route path="stock" element={<AdminStockPage />} />
+          <Route path="reports" element={<AdminReportsPage />} />
+        </Route>
       </Route>
       <Route path="account" element={account} />
       <Route path="*" element={<Navigate to="/" replace />} />

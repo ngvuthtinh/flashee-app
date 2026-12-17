@@ -1,11 +1,11 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { ShoppingBag, ShoppingCart, Trash2 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { api, describeError, type Cart, type CartItem } from './api'
-import { formatPrice, toneFor } from './format'
-import Picture from './Picture'
-import Stepper from './Stepper'
-import { Loading, Spinner } from './Spinner'
+import { api, describeError, type Cart, type CartItem } from '@/lib/api'
+import { formatPrice, toneFor } from '@/lib/format'
+import Picture from '@/components/ui/Picture'
+import Stepper from '@/components/ui/Stepper'
+import { Loading, Spinner } from '@/components/ui/Spinner'
 
 const canBuy = (item: CartItem) => item.available && item.in_stock
 

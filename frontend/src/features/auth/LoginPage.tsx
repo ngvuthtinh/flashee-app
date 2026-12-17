@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Eye, EyeOff, LoaderCircle, LogIn, UserPlus } from 'lucide-react'
-import { api, ApiError, describeError, type User } from './api'
-import StoreHeader from './StoreHeader'
-import { Spinner } from './Spinner'
+import { api, ApiError, describeError, type User } from '@/lib/api'
+import StoreHeader from '@/components/layout/StoreHeader'
+import { Spinner } from '@/components/ui/Spinner'
 
 type Mode = 'login' | 'signup'
 

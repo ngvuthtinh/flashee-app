@@ -17,9 +17,9 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Link } from 'react-router'
-import { api, ApiError, describeError, type ApiResult, type User } from './api'
-import StoreHeader from './StoreHeader'
-import { Spinner } from './Spinner'
+import { api, ApiError, describeError, type ApiResult, type User } from '@/lib/api'
+import StoreHeader from '@/components/layout/StoreHeader'
+import { Spinner } from '@/components/ui/Spinner'
 
 interface AccountPageProps {
   user: User

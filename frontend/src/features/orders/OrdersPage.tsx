@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, Package } from 'lucide-react'
 import { Link } from 'react-router'
-import { api, describeError, type Order } from './api'
-import { formatPrice } from './format'
+import { api, describeError, type Order } from '@/lib/api'
+import { formatPrice } from '@/lib/format'
 import { formatDate, orderStatus } from './orderStatus'
-import { Loading, Spinner } from './Spinner'
+import { Loading, Spinner } from '@/components/ui/Spinner'
 
 const PAGE_SIZE = 10
 

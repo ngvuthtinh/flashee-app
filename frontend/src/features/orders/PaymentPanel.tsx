@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { CreditCard } from 'lucide-react'
-import { api, describeError, type Order, type Payment } from './api'
-import { formatPrice } from './format'
-import { Spinner } from './Spinner'
+import { api, describeError, type Order, type Payment } from '@/lib/api'
+import { formatPrice } from '@/lib/format'
+import { Spinner } from '@/components/ui/Spinner'
 
 const POLL_MS = 3000
 

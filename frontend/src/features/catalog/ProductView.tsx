@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check, ChevronLeft, ImageOff, ShoppingCart, X } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { api, ApiError, describeError, type ProductDetail, type User } from './api'
-import { flyToCart } from './flyToCart'
-import { formatPrice, toneFor } from './format'
-import Picture from './Picture'
-import Stepper from './Stepper'
-import { Spinner } from './Spinner'
+import { api, ApiError, describeError, type ProductDetail, type User } from '@/lib/api'
+import { flyToCart } from '@/lib/flyToCart'
+import { formatPrice, toneFor } from '@/lib/format'
+import Picture from '@/components/ui/Picture'
+import Stepper from '@/components/ui/Stepper'
+import { Spinner } from '@/components/ui/Spinner'
 
 type State =
   | { status: 'loading' }

@@ -1,9 +1,9 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { ChevronDown, ChevronRight, ImageOff, LoaderCircle, RotateCw } from 'lucide-react'
 import { Link } from 'react-router'
-import { api, describeError, type ProductListItem } from './api'
-import { formatPrice } from './format'
-import Picture from './Picture'
+import { api, describeError, type ProductListItem } from '@/lib/api'
+import { formatPrice } from '@/lib/format'
+import Picture from '@/components/ui/Picture'
 
 function Tile({ product, order }: { product: ProductListItem; order: number }) {
   return (
