@@ -1,6 +1,7 @@
 export type OrderStatus = 'PENDING' | 'PAID' | 'CANCELLED';
 export type PaymentStatus = 'UNPAID' | 'PAID' | 'REFUNDED';
 export type PaymentState = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
+export type FulfillmentStatus = 'UNFULFILLED' | 'SHIPPED' | 'DELIVERED';
 
 export interface Order {
     id: string;
@@ -13,6 +14,7 @@ export interface Order {
     discount_amount: string;
     total_amount: string;
     shipping_address: string;
+    fulfillment_status: string;
     created_at?: Date;
     updated_at?: Date;
 }
@@ -24,7 +26,7 @@ export interface OrderItem {
     quantity: number;
     unit_price: string;
     subtotal: string;
-} 
+}
 
 export interface Payment {
     id: string;
@@ -58,8 +60,8 @@ export interface CheckoutLine {
 
 
 export type OrderSummary = Pick<Order,
-    'id' | 'order_code' | 'status' | 'payment_status' | 'total_amount' | 'shipping_address' | 'created_at'>;
-
+    'id' | 'order_code' | 'status' | 'payment_status' | 'total_amount' | 'shipping_address' | 'created_at' | 'fulfillment_status'>;
+export type AdminOrderSummary = OrderSummary & { customer_email: string };
 export type OrderLine = Pick<OrderItem, 'product_variant_id' | 'quantity'>;
 
 export interface NewOrder {
