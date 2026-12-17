@@ -1,4 +1,5 @@
 import { Rule, Schema, required, isString, maxLength, validate } from './validate';
+import { AppError } from '../errors/AppError';
 
 const isReceiptQuantity: Rule = (v) =>
     Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 10000
@@ -55,3 +56,24 @@ export const updateProductSchema: Schema = {
     description: [optional(isText(2000))],
     is_active: [optional(isBoolean)],
 };
+
+const ORDER_STATUSES = ['PENDING', 'PAID', 'CANCELLED'];
+const FULFILLMENT_STATUSES = ['UNFULFILLED', 'SHIPPED', 'DELIVERED'];
+
+export function parseOrderFilter(query: Record<string, unknown>): { status: string | null; fulfillmentStatus: string | null } {
+    const errors: Record<string, string> = {};
+
+    const pick = (field: string, allowed: string[]): string | null => {
+        const value = query[field];
+        if (value === undefined) return null;
+        if (typeof value === 'string' && allowed.includes(value)) return value;
+        errors[field] = `must be one of ${allowed.join(', ')}`;
+        return null;
+    };
+
+    const status = pick('status', ORDER_STATUSES);
+    const fulfillmentStatus = pick('fulfillment_status', FULFILLMENT_STATUSES);
+
+    if (Object.keys(errors).length > 0) throw AppError.badRequest('Validation failed', errors);
+    return { status, fulfillmentStatus };
+}
