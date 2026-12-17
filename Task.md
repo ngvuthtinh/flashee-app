@@ -88,7 +88,8 @@ Mỗi endpoint mới hỏi 4 câu: công khai? / cần đăng nhập (`protect`)
   - [x] 6b. `POST/PUT/DELETE /api/admin/products`: tạo product kèm variants trong một transaction, soft delete qua `is_active`, lỗi UNIQUE → 409. Đạt 41/41.
   - [ ] Làm sau: thêm variant vào product đã có, đổi giá, ẩn riêng một variant, upload ảnh.
   - [x] 6a. Quản lý tồn kho: `GET /api/admin/variants` và `POST /api/admin/variants/:id/receipts` (cộng dồn, mã phiếu `reference` UNIQUE chống cộng hai lần, bảng `stock_receipts` làm nhật ký). Cả router `/api/admin` dùng `protect` + `restrictTo`. Đạt 24/24.
-  - [ ] Xem và cập nhật đơn hàng (giao hàng, huỷ).
+  - [x] 6c. Quản lý đơn: `GET /api/admin/orders(/:id)` (lọc `status`, `fulfillment_status`), `POST .../ship`, `.../deliver`, `.../cancel`. Cột `fulfillment_status` riêng (`UNFULFILLED` → `SHIPPED` → `DELIVERED`), đơn đã gửi không huỷ/hoàn tiền được nữa. Đạt 44/44.
+  - [ ] Làm sau: mã vận đơn, giao từng phần, trả hàng, hãng vận chuyển báo qua webhook, hiển thị trạng thái giao hàng ở trang đơn của khách.
   - [ ] Báo cáo doanh thu cơ bản (theo ngày, theo sản phẩm; chỉ tính đơn đã trả, trừ hoàn tiền); xem `EXPLAIN ANALYZE`.
   - [ ] Route ban / thu hồi session (Task 3, dùng `sessionService.revokeAllByUser`, chốt số phận `/logout-all`).
 - [ ] **7. Tài liệu thiết kế** ⬜

@@ -57,6 +57,9 @@ Vite proxies `/api/*` to the backend, so the browser talks to a single origin an
 | `POST /api/admin/variants/:id/receipts` | admin | Restock (`quantity`, `reference`); a repeated `reference` is not added twice |
 | `POST /api/admin/products` | admin | Create a product with its variants in one transaction; 409 on a duplicate SKU or color + size |
 | `PUT` / `DELETE /api/admin/products/:id` | admin | Edit name, description, `is_active` / deactivate (rows are kept) |
+| `GET /api/admin/orders`, `GET /api/admin/orders/:id` | admin | All orders with the customer email (cursor pagination, filters `status`, `fulfillment_status`) and order detail |
+| `POST /api/admin/orders/:id/ship`, `/deliver` | admin | Move an order `UNFULFILLED` → `SHIPPED` → `DELIVERED`; a wrong step is a 409 |
+| `POST /api/admin/orders/:id/cancel` | admin | Cancel an unpaid order and return its stock; a paid one has to be refunded |
 | `POST /api/orders/:id/payments` | signed in, owner | Start (or return) the pending payment of an order; amount comes from the order |
 | `POST /api/webhooks/payment` | HMAC signature (`X-Signature`) | Gateway reports the result; repeats are ignored |
 

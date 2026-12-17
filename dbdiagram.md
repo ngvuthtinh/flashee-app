@@ -178,6 +178,7 @@ Table orders {
   discount_amount decimal(12,2) [not null, default: 0]
   total_amount decimal(12,2) [not null] // CHECK: amounts >= 0 and total = subtotal + shipping_fee - discount
   shipping_address text [not null]
+  fulfillment_status varchar(20) [not null, default: 'UNFULFILLED'] // CHECK IN ('UNFULFILLED', 'SHIPPED', 'DELIVERED'); CHECK: anything but UNFULFILLED needs status PAID
   idempotency_key varchar(255) // client-chosen key; NULL when the header is not sent
   request_hash varchar(64) // hash of the request that used the key; set together with it
   created_at timestamptz [default: `now()`]
